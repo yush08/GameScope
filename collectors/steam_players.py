@@ -28,6 +28,7 @@ GAMES = {
     1778820: "Tekken 8",
     1971870: "Mortal Kombat 1",
     3564740: "Where Winds Meet",
+    570: "Dota 2",
 }
 
 FIELDS = ("app_id", "captured_hour", "captured_at", "player_count")

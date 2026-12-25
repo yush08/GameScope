@@ -47,7 +47,7 @@ class SteamPlayersTest(unittest.TestCase):
         with TemporaryDirectory() as folder, patch.object(sp, "fetch", fetch), patch("time.sleep"):
             self.assertEqual(sp.collect(Path(folder)), 1)
             (path,) = Path(folder).glob("*.csv")
-            self.assertEqual(len(read_counts(path)), 3)
+            self.assertEqual(len(read_counts(path)), len(sp.GAMES) - 1)
 
 
 if __name__ == "__main__":

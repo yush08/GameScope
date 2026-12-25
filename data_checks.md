@@ -13,7 +13,8 @@ not committed because reviews and replays contain player names and IDs.
 | Official Hero Hot List | Current and previous patch, by rank and platform | **Do not automate.** NetEase's terms bar scraping |
 | MarvelRivalsAPI.com | HTTP 502 on every URL tried, homepage included | **Blocked.** Retry later |
 | Tekken 8 patch notes 2.05 | Page loads, dated Sep 2, 2025 | **Use** for hand labels |
-| EWGF, OpenDota | Not tested (spot checks only; later phase) | Open |
+| OpenDota (Dota 2) | Works, no key; match history covers patch 7.42 | **Use** as the second patch game |
+| EWGF | Not tested (spot checks only) | Open |
 
 ## What changes in the build plan
 
@@ -27,8 +28,8 @@ not committed because reviews and replays contain player names and IDs.
    copy does not. One window from each of six dates, Apr 2024 to Oct 2026, returned data.
 5. **Replays have no battle ID.** Use `(battle_at, p1_user_id, p2_user_id)` as the key. It was
    unique in all seven windows checked.
-6. **Marvel Rivals has no cleared source yet.** The Hero Hot List has the right numbers, but
-   NetEase's terms bar scraping them (details below).
+6. **Dota 2 replaces Marvel Rivals as the second patch game** (decided Dec 26, 2026). NetEase's
+   terms bar scraping the Hero Hot List, so Rivals is used for Steam data only.
 
 ## Steam reviews
 
@@ -89,10 +90,42 @@ for this check stay local. Ways forward:
 
 - ask NetEase for permission;
 - cite a few figures read by hand, with attribution;
-- use a different game for the second patch analysis. OpenDota (Dota 2) is already in the plan.
+- use a different game for the second patch analysis. **Chosen: Dota 2.**
 
 MarvelRivalsAPI.com is unofficial and says the game's API was not made for third parties, so the
 same clause may be a problem there too.
+
+## Dota 2: OpenDota
+
+**Access.** No key needed. The free tier reported 60 calls a minute and 3,000 a day. OpenDota offers
+the API for building on; its FAQ's only stated condition is that service is best-effort. Credit it.
+
+| Endpoint | Gives | Use |
+|---|---|---|
+| `publicMatches` | Sampled matches, 100 a page: heroes on each side, winner, time, average rank | Before and after comparisons |
+| `heroStats` | Total picks and wins per hero: last 7 days by rank, plus daily totals for all ranks | Daily snapshots from now on |
+| `constants/patch` | Major patch dates (7.42: Nov 18, 2026) | `patch` table |
+| `constants/patchnotes` | Changes per hero, including letter patches such as 7.42a | Draft of `patch_change` |
+
+**Checks**
+
+- Pages came back for every date tried from Apr 12 to Dec 25, 2026. Older dates were not tried.
+- Ten pages from Oct 30 to Dec 4, spanning patch 7.42, had 22 to 76 usable matches per 100 (all but
+  one had 61 or more). Usable means a normal, non-turbo mode with ten known heroes, over 10 minutes.
+- Over the last week, hero pick counts in 1,174 sampled matches tracked `heroStats` totals
+  (correlation 0.97). Win rates only correlated at 0.23; with about 90 picks per hero that is
+  mostly noise, so **win rates still need checking on a larger sample**.
+
+**Design limits**
+
+- **7.42 has no control group.** Its notes list changes for nearly every hero, so there are no
+  untouched heroes to compare against. 7.42a lists about 39 heroes, so letter patches suit the
+  difference-in-differences method.
+- **Letter patches have no dates in `constants/patch`.** Add those by hand.
+- **Sample size (estimate).** One day's free quota gives about 210,000 usable matches, or 8,000
+  picks per hero on each side of a patch. That detects win-rate changes of about 1.5 points across
+  all ranks. Five days' quota brings it to about 0.7. Single rank bands need more.
+- Matches carry an average rank, not each player's rating as in Tekken 8.
 
 ## Player-count collector
 
@@ -107,5 +140,6 @@ Dec 25, 2026, 18:46 UTC:
 
 ## Still open
 
-- [ ] Retry MarvelRivalsAPI.com; if it returns, get a key and test what its hero stats cover
-- [ ] Decide what replaces or clears the Marvel Rivals in-game data (before Phase 3, Feb 9)
+- [ ] Save a daily `heroStats` snapshot (it only covers the last 7 days)
+- [ ] Check Dota 2 sampled win rates against `heroStats` on a larger sample
+- [ ] Find release dates for the Dota 2 letter patches
