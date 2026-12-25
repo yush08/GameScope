@@ -10,7 +10,7 @@ not committed because reviews and replays contain player names and IDs.
 | Steam appdetails (price) | Works for all four games, no key | **Use** daily |
 | Wavu Wank replays | Works; history goes back to 2024 | **Use** |
 | SteamCharts | Monthly rows back to each launch month | **Use** once, for backfill |
-| Official Hero Hot List | Current and previous patch, by rank and platform | **Use as the main Rivals source** |
+| Official Hero Hot List | Current and previous patch, by rank and platform | **Do not automate.** NetEase's terms bar scraping |
 | MarvelRivalsAPI.com | HTTP 502 on every URL tried, homepage included | **Blocked.** Retry later |
 | Tekken 8 patch notes 2.05 | Page loads, dated Sep 2, 2025 | **Use** for hand labels |
 | EWGF, OpenDota | Not tested (spot checks only; later phase) | Open |
@@ -27,7 +27,8 @@ not committed because reviews and replays contain player names and IDs.
    copy does not. One window from each of six dates, Apr 2024 to Oct 2026, returned data.
 5. **Replays have no battle ID.** Use `(battle_at, p1_user_id, p2_user_id)` as the key. It was
    unique in all seven windows checked.
-6. **The Hero Hot List can carry the Rivals analysis** (details below).
+6. **Marvel Rivals has no cleared source yet.** The Hero Hot List has the right numbers, but
+   NetEase's terms bar scraping them (details below).
 
 ## Steam reviews
 
@@ -75,10 +76,23 @@ ranks plus seven rank bands).
 
 - **No match counts**, so confidence intervals can't be computed from this source alone.
 - **One total per period**, not daily, so it supports patch-to-patch comparison only.
-- **Older patches may be recoverable.** The Wayback Machine lists copies of the page in most
-  months since Jan 2025. Not checked: whether those copies include the numbers.
-- **Save a copy after each patch**, since only two periods are shown. The first is saved.
-- **Not checked:** NetEase's terms for reusing this data. Read them before automating.
+- **Older patches are mostly not in the archived pages.** Of six Wayback Machine copies checked,
+  the five from Jan 2025 to Jul 2026 contain no numbers: those pages loaded them from a separate
+  server. The Dec 8, 2026 copy has only `S11-1`, which the live page still shows. Not checked:
+  whether the archive kept that server's responses (it went offline during the check).
+
+**Terms.** NetEase's [Terms of Use](https://protocol.unisdk.easebar.com/release/latest_v530.html)
+(updated Dec 15, 2024) cover its websites as well as its games. Section 4.5(a) bars using
+unauthorized third-party software to "scrape information from" its services. So GameScope will not
+collect this page automatically or publish data copied from it by script. The copies downloaded
+for this check stay local. Ways forward:
+
+- ask NetEase for permission;
+- cite a few figures read by hand, with attribution;
+- use a different game for the second patch analysis. OpenDota (Dota 2) is already in the plan.
+
+MarvelRivalsAPI.com is unofficial and says the game's API was not made for third parties, so the
+same clause may be a problem there too.
 
 ## Player-count collector
 
@@ -94,5 +108,4 @@ Dec 25, 2026, 18:46 UTC:
 ## Still open
 
 - [ ] Retry MarvelRivalsAPI.com; if it returns, get a key and test what its hero stats cover
-- [ ] Check whether archived Hero Hot List pages contain usable numbers
-- [ ] Read NetEase's terms
+- [ ] Decide what replaces or clears the Marvel Rivals in-game data (before Phase 3, Feb 9)
