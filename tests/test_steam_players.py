@@ -6,8 +6,9 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from collectors import steam_players as sp
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "collectors"))
+import common
+import steam_players as sp
 
 GOOD = '{"response":{"player_count":5352,"result":1}}'
 
@@ -35,16 +36,23 @@ class SteamPlayersTest(unittest.TestCase):
             self.assertEqual(read_counts(folder / "2027-01.csv"), ["30"])
 
     def test_retries_then_succeeds(self):
-        with patch.object(sp, "fetch", side_effect=[OSError("429"), GOOD]), patch("time.sleep"):
-            self.assertEqual(sp.fetch_count(1778820), 5352)
+        with (
+            patch.object(common, "fetch", side_effect=[OSError("429"), GOOD]),
+            patch("time.sleep"),
+        ):
+            self.assertEqual(common.fetch_parsed("url", sp.parse_count, "game"), 5352)
 
     def test_one_failure_does_not_stop_the_rest(self):
-        def fetch(app_id):
-            if app_id == 2767030:
+        def fetch(url):
+            if url.endswith("2767030"):
                 raise OSError("down")
             return GOOD
 
-        with TemporaryDirectory() as folder, patch.object(sp, "fetch", fetch), patch("time.sleep"):
+        with (
+            TemporaryDirectory() as folder,
+            patch.object(common, "fetch", fetch),
+            patch("time.sleep"),
+        ):
             self.assertEqual(sp.collect(Path(folder)), 1)
             (path,) = Path(folder).glob("*.csv")
             self.assertEqual(len(read_counts(path)), len(sp.GAMES) - 1)

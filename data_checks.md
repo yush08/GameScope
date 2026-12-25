@@ -116,6 +116,12 @@ the API for building on; its FAQ's only stated condition is that service is best
   (correlation 0.97). Win rates only correlated at 0.23; with about 90 picks per hero that is
   mostly noise, so **win rates still need checking on a larger sample**.
 
+**Daily snapshots.** `python collectors/dota_heroes.py` saves one file per UTC day; GitHub Actions
+runs it. Two calls minutes apart showed that the seven daily numbers run oldest to newest and only
+the last, the current day, still changes. Use the six finished days. Overlapping files mean up to
+five missed days in a row lose no all-rank totals. The rank columns are 7-day totals, not daily, so
+compare files at least seven days apart. OpenDota's rank 8 column was empty for every hero.
+
 **Design limits**
 
 - **7.42 has no control group.** Its notes list changes for nearly every hero, so there are no
@@ -140,6 +146,5 @@ Dec 25, 2026, 18:46 UTC:
 
 ## Still open
 
-- [ ] Save a daily `heroStats` snapshot (it only covers the last 7 days)
 - [ ] Check Dota 2 sampled win rates against `heroStats` on a larger sample
 - [ ] Find release dates for the Dota 2 letter patches
