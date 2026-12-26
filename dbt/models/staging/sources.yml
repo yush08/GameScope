@@ -1,0 +1,22 @@
+version: 2
+sources:
+  - name: raw
+    schema: raw
+    tables:
+      - name: steam_player_snapshot
+        loaded_at_field: captured_at
+        freshness:
+          warn_after: {count: 6, period: hour}
+          error_after: {count: 2, period: day}
+      - name: steam_app_snapshot
+        loaded_at_field: captured_on::timestamptz
+        freshness:
+          warn_after: {count: 2, period: day}
+      - name: dota_hero_snapshot
+        loaded_at_field: captured_at
+        freshness:
+          warn_after: {count: 2, period: day}
+          error_after: {count: 6, period: day}  # after this, days are lost for good
+      - name: steam_review
+      - name: steam_review_backfill
+      - name: tekken_replay

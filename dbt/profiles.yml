@@ -1,0 +1,13 @@
+# No secrets here: pipeline.py passes these settings from .env.
+gamescope:
+  target: main
+  outputs:
+    main:
+      type: postgres
+      host: "{{ env_var('PGHOST') }}"
+      port: "{{ env_var('PGPORT') | int }}"
+      dbname: "{{ env_var('PGDATABASE') }}"
+      user: gamescope
+      password: "{{ env_var('GAMESCOPE_PASSWORD') }}"
+      schema: staging
+      threads: 4

@@ -1,0 +1,17 @@
+name: gamescope
+version: "1.0"
+profile: gamescope
+models:
+  gamescope:
+    staging:
+      +schema: staging
+      +materialized: view
+    marts:
+      +schema: marts
+      +materialized: table
+seeds:
+  gamescope:
+    +schema: staging
+
+flags:
+  send_anonymous_usage_stats: false

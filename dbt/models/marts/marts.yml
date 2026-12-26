@@ -1,0 +1,80 @@
+version: 2
+models:
+  - name: dim_game
+    description: One row per game.
+    columns:
+      - name: app_id
+        description: Steam app ID.
+        data_tests: [unique, not_null]
+  - name: dim_date
+    description: One row per calendar day.
+    columns:
+      - name: date_day
+        data_tests: [unique, not_null]
+  - name: fct_players_daily
+    description: >
+      Steam players online, one row per game per UTC day, from hourly snapshots since
+      Dec 25, 2026. Use only rows where is_reliable is true for trends.
+    columns:
+      - name: avg_players
+        data_tests: [not_null]
+      - name: is_reliable
+        description: At least 20 of the day's 24 hourly snapshots were collected.
+        data_tests: [not_null]
+      - name: days_since_patch
+        description: Days since the last listed patch. Null for games with no patches listed.
+  - name: dim_character
+    description: One row per Tekken 8 character.
+    columns:
+      - name: character_id
+        data_tests: [unique, not_null]
+  - name: fct_character_daily
+    description: >
+      Tekken 8 ranked results in the sampled matches around each labelled patch, one row per patch
+      per character per UTC day per skill band. Band 1 is the lowest fifth of its region's players' matches, 5 the highest. Mirror
+      matches are left out.
+    columns:
+      - name: win_rate
+        data_tests: [not_null]
+  - name: mart_patch_impact
+    description: >
+      Change in each character's win rate from the 14 days before a patch to the 14 days after,
+      holding the mix of skill bands fixed. `effect` subtracts the average change of the characters
+      the patch did not target. Matches with characters who arrived with the patch are left out.
+    columns:
+      - name: pick_share_before
+        description: Share of all character picks in the matches compared.
+      - name: effect_low
+        description: >
+          Lower end of the 95% interval. It covers both sampling error, counted by player, and how
+          much untouched characters move anyway.
+  - name: mart_patch_placebo
+    description: >
+      The same calculation at a made-up patch date, halfway through the 14 days before the real
+      patch, with 7 days either side. Nothing changed then, so it should find no effects.
+  - name: mart_patch_verdict
+    description: >
+      One row per labelled patch with at least one buff or nerf. `intended_effect` averages the
+      targeted characters' win-rate changes against the untouched ones, counted as positive when a
+      buffed character rose or a nerfed one fell. A patch `worked` when its whole 95% interval is
+      above zero.
+    columns:
+      - name: version
+        data_tests: [unique, not_null]
+      - name: verdict
+        data_tests:
+          - accepted_values:
+              arguments: {values: [worked, backfired, no clear effect]}
+  - name: mart_patch_verdict_placebo
+    description: The same verdicts at the made-up patch dates, which should almost all be unclear.
+  - name: fct_reviews_daily
+    description: >
+      Steam reviews by the UTC day they were first posted, one row per game per day with at least
+      one review. Includes review bombs. Votes are as they stood when downloaded. Dota 2 reviews
+      are not loaded.
+    columns:
+      - name: reviews
+        data_tests: [not_null]
+      - name: share_positive
+        description: Share of the day's reviews that recommend the game, from 0 to 1.
+        data_tests: [not_null]

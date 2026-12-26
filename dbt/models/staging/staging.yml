@@ -1,0 +1,61 @@
+version: 2
+models:
+  - name: stg_steam_players
+    columns:
+      - name: app_id
+        data_tests: [not_null, {relationships: {arguments: {to: ref('game'), field: app_id}}}]
+      - name: player_count
+        data_tests: [not_null]
+  - name: stg_steam_reviews
+    columns:
+      - name: recommendation_id
+        data_tests: [unique, not_null]
+      - name: app_id
+        data_tests: [not_null, {relationships: {arguments: {to: ref('game'), field: app_id}}}]
+      - name: language
+        data_tests: [not_null]
+  - name: stg_tekken_player_match
+    columns:
+      - name: character_id
+        data_tests: [not_null, {relationships: {arguments: {to: ref('tekken_character'), field: character_id}}}]
+  - name: stg_steam_prices
+    columns:
+      - name: price
+        data_tests: [not_null]
+  - name: stg_dota_hero_daily
+    columns:
+      - name: picks
+        data_tests: [not_null]
+seeds:
+  - name: patch
+    config:
+      column_types: {version: text, released_at: timestamptz}
+    columns:
+      - name: game
+        data_tests: [not_null, {relationships: {arguments: {to: ref('game'), field: game}}}]
+      - name: released_at
+        data_tests: [not_null, unique]
+  - name: patch_change
+    config:
+      column_types: {version: text}
+    description: >
+      Characters given targeted balance changes, labelled by hand from the official notes.
+      Everyone else got only bug fixes or changes shared by the whole cast.
+    columns:
+      - name: change_type
+        data_tests: [not_null, {accepted_values: {arguments: {values: [buff, nerf, mixed, rework]}}}]
+  - name: tekken_character
+    config:
+      column_types: {arrived_at: timestamptz}
+    description: Arrival times are listed only for characters added after the first match loaded.
+    columns:
+      - name: character_id
+        data_tests: [unique, not_null]
+      - name: character
+        data_tests: [unique, not_null]
+  - name: game
+    columns:
+      - name: app_id
+        data_tests: [unique, not_null]
+      - name: game
+        data_tests: [unique, not_null]

@@ -10,14 +10,13 @@ Columns, one row per hero:
     pub_*_6d..pub_*_0d  all ranks, per UTC day; 0d is the capture day, so it is incomplete
 """
 
-import csv
 import json
 import sys
-from datetime import UTC, datetime
+from datetime import datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from common import ROOT, fetch_parsed, log, setup_logging
+from common import ROOT, fetch_parsed, log, save_daily, setup_logging
 
 OUT_DIR = ROOT / "data" / "dota_heroes"
 URL = "https://api.opendota.com/api/heroStats"
@@ -53,21 +52,9 @@ def _row(hero: dict) -> dict:
 
 def collect(folder: Path = OUT_DIR, now: datetime | None = None) -> bool:
     """Save today's file. Returns False if it was already saved."""
-    path = folder / f"{now or datetime.now(UTC):%Y-%m-%d}.csv"
-    if path.exists():
-        log.info("Dota 2 heroes: %s already saved", path.stem)
-        return False
-    rows = fetch_parsed(URL, parse_heroes, "Dota 2 heroes")
-    captured_at = (now or datetime.now(UTC)).isoformat(timespec="seconds")
-    folder.mkdir(parents=True, exist_ok=True)
-    partial = path.with_suffix(".tmp")  # so an interrupted write can't pass for a full day
-    with partial.open("w", newline="", encoding="utf-8") as file:
-        writer = csv.DictWriter(file, ["captured_at", *rows[0]], lineterminator="\n")
-        writer.writeheader()
-        writer.writerows({"captured_at": captured_at, **row} for row in rows)
-    partial.replace(path)
-    log.info("Dota 2 heroes: saved %s heroes for %s", len(rows), path.stem)
-    return True
+    return save_daily(
+        folder, "Dota 2 heroes", lambda: fetch_parsed(URL, parse_heroes, "Dota 2 heroes"), now
+    )
 
 
 def main() -> int:

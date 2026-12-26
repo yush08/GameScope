@@ -3,7 +3,7 @@ name: Collect data
 # Snapshots are saved on the separate `data` branch, so `main` keeps a clean history.
 # GitHub can delay or skip scheduled runs, so this tries twice an hour. The collector
 # keeps one row per game per hour, which makes the second run harmless. Dota 2 hero totals
-# are saved by the first run of each UTC day; later runs that day skip them.
+# and prices are saved by the first run of each UTC day; later runs that day skip them.
 on:
   schedule:
     - cron: "13,43 * * * *"
@@ -49,10 +49,15 @@ jobs:
         continue-on-error: true
         run: python collectors/dota_heroes.py store/dota_heroes
 
+      - name: Steam prices
+        id: prices
+        continue-on-error: true
+        run: python collectors/steam_prices.py store/steam_prices
+
       - name: Save
         run: |
           cd store
-          for folder in steam_players dota_heroes; do
+          for folder in steam_players dota_heroes steam_prices; do
             if [ -d "$folder" ]; then git add "$folder"; fi
           done
           if git diff --cached --quiet; then
@@ -63,5 +68,5 @@ jobs:
           fi
 
       - name: Report a failed source
-        if: steps.players.outcome == 'failure' || steps.heroes.outcome == 'failure'
+        if: contains(steps.*.outcome, 'failure')
         run: exit 1
