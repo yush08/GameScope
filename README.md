@@ -5,13 +5,15 @@ games. Tekken 8 and Dota 2 carry the patch analysis; Marvel Rivals, Mortal Komba
 Winds Meet are compared on Steam player counts and reviews.
 
 **Status:** Phase 1, the Steam pipeline, is finished. Phase 2, Tekken 8 patch
-impact, has its first result.
+impact, has ranked eight patches. Phase 3, Dota 2 patch 7.41f, is collecting matches.
 See [data_checks.md](data_checks.md) for what each source provides.
 
 ![Weekly share of positive Steam reviews since launch, and recent hourly players, for four games](docs/daily_overview.png)
 
-**First patch result:** [Tekken 8 patch 3.02.01](docs/tekken_3.02.01.md) targeted five characters, and none
-of their win rates changed measurably.
+**Which Tekken 8 patches worked?** [Four of eight](docs/tekken_ranking.md) moved win rates the
+intended way, only one of them (1.04) with strong evidence. The other four made no clear difference.
+
+![Average intended effect of eight Tekken 8 patches with 95% intervals](docs/tekken_ranking.png)
 
 ## Collected data
 
@@ -57,9 +59,25 @@ time in UTC, then run `pipeline.py` again:
 .venv/Scripts/python loaders/tekken_replays.py 2026-08-19T22:00
 ```
 
+Dota 2 matches work the same way, but OpenDota's free limit spreads one patch over about four days:
+
+```
+.venv/Scripts/python loaders/dota_matches.py 2026-09-15T18:44
+```
+
 `pipeline.py` loads new data into `raw`, uses dbt to rebuild and test the tables in `staging` and
 `marts`, then redraws the charts in `docs/`. The main tables are `marts.fct_players_daily` and
 `marts.fct_reviews_daily`, with one row per game per day.
+
+## Dashboard
+
+```
+.venv/Scripts/python -m pip install -r dashboard/requirements.txt
+.venv/Scripts/python -m streamlit run dashboard/app.py
+```
+
+It shows the Tekken 8 ranking, every character's change in each patch, and daily win rates. It reads
+the small files in `dashboard/tables/`, which `pipeline.py` refreshes, so it needs no database.
 
 ## Tests
 

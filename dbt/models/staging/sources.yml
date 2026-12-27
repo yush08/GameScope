@@ -20,3 +20,4 @@ sources:
       - name: steam_review
       - name: steam_review_backfill
       - name: tekken_replay
+      - name: dota_match

@@ -1,6 +1,6 @@
 {# One row per patch: did buffed characters rise and nerfed ones fall, on average?
-   `impact` is a table made by tekken_patch_impact. The rule was fixed before the results were seen. #}
-{% macro tekken_patch_verdict(impact) %}
+   `impact` is a table made by patch_impact. The rule was fixed before the results were seen. #}
+{% macro patch_verdict(impact) %}
 with characters as (
     select *,
         case change_type when 'buff' then 1 when 'nerf' then -1 end as direction

@@ -17,6 +17,7 @@ import sys
 import time
 import urllib.request
 from datetime import UTC, datetime, timedelta
+from http.client import HTTPException
 from pathlib import Path
 
 import psycopg
@@ -31,6 +32,7 @@ WINDOW_SECONDS = 700
 SECONDS_BETWEEN_REQUESTS = 1.0
 RETRY_DELAYS = (10, 60, 300)
 MAX_FAILURES_IN_A_ROW = 3
+ERRORS = (OSError, EOFError, HTTPException, ValueError)  # HTTPException: connection cut mid-reply
 
 COPY = """
 COPY raw.tekken_replay (
@@ -93,7 +95,7 @@ def fetch_window(window_end: int) -> list[tuple]:
                 if response.headers.get("Content-Encoding") == "gzip":
                     body = gzip.decompress(body)
             return parse_window(body, window_end)
-        except (OSError, EOFError, ValueError) as error:
+        except ERRORS as error:
             if delay is None:
                 raise
             log.warning("window %s: %s, retrying in %ss", window_end, error, delay)
@@ -115,7 +117,7 @@ def run(database: str, windows: list[int], max_windows: int | None = None) -> in
             started = time.monotonic()
             try:
                 rows = fetch_window(window)
-            except (OSError, EOFError, ValueError) as error:
+            except ERRORS as error:
                 failures += 1
                 log.error("window %s: skipped until the next run: %s", window, error)
                 if failures == MAX_FAILURES_IN_A_ROW:

@@ -31,6 +31,7 @@ def main() -> int:
         ("Checking the data is recent", [*dbt, "source", "freshness", *where]),
         ("Drawing the overview chart", [sys.executable, "analysis/daily_overview.py"]),
         ("Drawing the patch charts", [sys.executable, "analysis/patch_impact.py"]),
+        ("Saving the dashboard's tables", [sys.executable, "dashboard/export.py"]),
     ]
     env = os.environ | dotenv_values(ROOT / ".env")
     for number, (title, command) in enumerate(steps, 1):

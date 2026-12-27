@@ -6,11 +6,9 @@ select
     count(*)::integer as games,
     count(*) filter (where match.won)::integer as wins,
     round(avg(match.won::integer), 4) as win_rate
-from {{ ref('patch') }} as patch
+from {{ ref('int_tekken_patch_window') }} as patch
 inner join {{ ref('stg_tekken_player_match') }} as match
-    on match.battle_at >= patch.released_at - interval '14 days'
-    and match.battle_at < patch.released_at + interval '14 days'
+    on match.battle_at >= patch.starts_at and match.battle_at < patch.ends_at
 inner join {{ ref('tekken_rating_band') }} as band
     on band.version = patch.version and band.region = match.region
-where patch.game = 'Tekken 8'
 group by 1, 2, 3, 4

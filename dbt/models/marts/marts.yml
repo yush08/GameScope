@@ -67,6 +67,26 @@ models:
               arguments: {values: [worked, backfired, no clear effect]}
   - name: mart_patch_verdict_placebo
     description: The same verdicts at the made-up patch dates, which should almost all be unclear.
+  - name: dim_hero
+    description: One row per Dota 2 hero.
+    columns:
+      - name: hero_id
+        data_tests: [unique, not_null]
+      - name: hero
+        data_tests: [unique, not_null]
+  - name: mart_dota_patch_impact
+    description: >
+      The same calculation as mart_patch_impact for Dota 2 heroes, from sampled All Pick matches.
+      Skill bands are the match's average medal, and sampling error is counted by match.
+  - name: mart_dota_patch_placebo
+    description: The Dota 2 calculation at a made-up patch date a week before the real one.
+  - name: mart_dota_patch_verdict
+    description: One row per labelled Dota 2 patch, by the same rule as mart_patch_verdict.
+    columns:
+      - name: version
+        data_tests: [unique, not_null]
+  - name: mart_dota_patch_verdict_placebo
+    description: The Dota 2 verdict at the made-up patch date, which should be unclear.
   - name: fct_reviews_daily
     description: >
       Steam reviews by the UTC day they were first posted, one row per game per day with at least

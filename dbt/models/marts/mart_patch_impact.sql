@@ -1,1 +1,7 @@
-{{ tekken_patch_impact(offset_days=0, days=14) }}
+{{ patch_impact(
+    game='Tekken 8',
+    records=ref('int_tekken_player_week'),
+    characters="select character_id, character from " ~ ref('dim_character'),
+    offset_weeks=0,
+    weeks=2
+) }}

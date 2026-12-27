@@ -1,39 +1,16 @@
-{# Difference-in-differences for every labelled Tekken 8 patch.
-   `offset_days` moves the cutoff away from the real patch; `days` is the span either side. #}
-{% macro tekken_patch_impact(offset_days, days) %}
-with labelled as (
-    select version, released_at + interval '{{ offset_days }} days' as cutoff
-    from {{ ref('patch') }}
-    where game = 'Tekken 8'
-        and version in (select version from {{ ref('patch_change') }} where game = 'Tekken 8')
-),
-
-matches as (
-    select
-        labelled.version,
-        match.character_id,
-        match.player,
-        width_bucket(match.rating, band.cuts) as band,
-        match.battle_at >= labelled.cutoff as is_after,
-        match.won
-    from labelled
-    inner join {{ ref('stg_tekken_player_match') }} as match
-        on match.battle_at >= labelled.cutoff - interval '{{ days }} days'
-        and match.battle_at < labelled.cutoff + interval '{{ days }} days'
-    inner join {{ ref('tekken_rating_band') }} as band
-        on band.version = labelled.version and band.region = match.region
-    inner join {{ ref('dim_character') }} as own on own.character_id = match.character_id
-    inner join {{ ref('dim_character') }} as opponent on opponent.character_id = match.opponent_id
-    -- New characters have no "before", and change who everyone else meets.
-    where coalesce(own.arrived_at, '-infinity') < labelled.cutoff - interval '{{ days }} days'
-        and coalesce(opponent.arrived_at, '-infinity')
-        < labelled.cutoff - interval '{{ days }} days'
+{# Difference-in-differences for every labelled patch of a game, `weeks` weeks either side.
+   `offset_weeks` moves the cutoff away from the real patch. `characters` is a query giving
+   character_id and character. #}
+{% macro patch_impact(game, records, characters, offset_weeks, weeks) %}
+with names as (
+    {{ characters }}
 ),
 
 by_player as (
-    select version, character_id, band, is_after, player, count(*) as games,
-        count(*) filter (where won) as wins
-    from matches
+    select version, character_id, band, week >= {{ offset_weeks }} as is_after, player,
+        sum(games) as games, sum(wins) as wins
+    from {{ records }}
+    where week >= {{ offset_weeks - weeks }} and week < {{ offset_weeks + weeks }}
     group by 1, 2, 3, 4, 5
 ),
 
@@ -95,9 +72,9 @@ labels as (
     from changes
     inner join errors using (version, character_id)
     inner join pick_shares using (version, character_id)
-    inner join {{ ref('dim_character') }} as own using (character_id)
+    inner join names as own using (character_id)
     left join {{ ref('patch_change') }} as label
-        on label.game = 'Tekken 8'
+        on label.game = '{{ game }}'
         and label.version = changes.version
         and label.character = own.character
 ),

@@ -93,8 +93,8 @@ direction arrows, so its directions were read from the text.
 | 1.05, 2.01, 3.00.02 | Jun 2024 to Apr 2026 | 29, 37, 39 | 4, 0, 1 | No: almost nobody left to compare with |
 | 2.00, 3.00 | Mar 31, 2025; Mar 17, 2026 | Whole cast | 0 | No |
 
-Before using the small groups, `tekken_patch_impact` needs its fixed 2.03 multiplier (right for about
-35 untouched characters) to depend on the group's size, or the ranges will be too narrow.
+The width of the intervals depends on how many characters were left untouched, so patches with small
+comparison groups get wider ranges. Results: [docs/tekken_ranking.md](docs/tekken_ranking.md).
 
 **Caution:** the site says ratings can't be compared between regions, so rating bands should be
 set within region. Players who disconnect to avoid a loss are not recorded as losing.

@@ -65,7 +65,8 @@ def main() -> int:
         print("\nSetup failed at the admin step. Nothing in other databases was changed.")
         return 1
     loader = env["GAMESCOPE_PASSWORD"]
-    if not run("gamescope", "gamescope", "-f", str(HERE / "schema.sql"), password=loader):
+    tables = ["-f", str(HERE / "schema.sql"), "-f", str(HERE / "dota.sql")]
+    if not run("gamescope", "gamescope", *tables, password=loader):
         print("\nThe database exists, but creating its tables failed.")
         return 1
     reader = env["GAMESCOPE_READER_PASSWORD"]

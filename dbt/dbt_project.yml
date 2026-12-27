@@ -6,6 +6,8 @@ models:
     staging:
       +schema: staging
       +materialized: view
+    intermediate:
+      +schema: staging
     marts:
       +schema: marts
       +materialized: table
