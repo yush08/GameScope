@@ -1,6 +1,6 @@
-"""Download every Steam review of a game into raw.steam_review.
+"""Download Steam reviews into raw.steam_review: every one, or for Dota 2 those since February 2025.
 
-    python loaders/steam_reviews.py                 # the four Steam comparison games
+    python loaders/steam_reviews.py                 # all five games
     python loaders/steam_reviews.py --apps 1971870
 
 Stop it whenever you like (Ctrl-C) and run the same command to carry on: each page is saved in
@@ -30,11 +30,14 @@ sys.path.insert(0, str(ROOT / "collectors"))
 from common import fetch_parsed, log, setup_logging
 
 URL = "https://api.steampowered.com/IUserReviewsService/GetAppReviews/v1/?input_json="
-RELEASED = {
+# The first day to download: each game's launch, except for Dota 2. It has 2.9 million reviews since
+# 2013, and the patches studied start in February 2025.
+START = {
     1971870: datetime(2023, 9, 19, tzinfo=UTC),
     1778820: datetime(2024, 1, 25, tzinfo=UTC),
     3564740: datetime(2025, 11, 14, tzinfo=UTC),
     2767030: datetime(2024, 12, 5, tzinfo=UTC),
+    570: datetime(2025, 2, 1, tzinfo=UTC),
 }
 WORKERS = 4
 SECONDS_BETWEEN_REQUESTS = 1.0
@@ -186,7 +189,7 @@ def run(database: str, apps: list[int], max_seconds: float | None = None) -> int
             raise SystemExit("Another review download is already running.")
         now = datetime.now(UTC).replace(microsecond=0)
         for app_id in apps:
-            released = RELEASED[app_id]
+            released = START[app_id]
             covered = db.execute(
                 "SELECT max(range_end) FROM raw.steam_review_backfill WHERE app_id = %s", (app_id,)
             ).fetchone()[0]
@@ -239,7 +242,7 @@ def run(database: str, apps: list[int], max_seconds: float | None = None) -> int
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Download all Steam reviews.")
-    parser.add_argument("--apps", type=int, nargs="+", choices=RELEASED, default=list(RELEASED))
+    parser.add_argument("--apps", type=int, nargs="+", choices=START, default=list(START))
     parser.add_argument("--env", type=Path, default=ROOT / ".env")
     parser.add_argument("--max-seconds", type=float, help="stop early, for testing")
     args = parser.parse_args()

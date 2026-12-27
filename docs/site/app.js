@@ -98,7 +98,7 @@ function overview() {
     <section class="intro">
       <h1>Which Tekken 8 patches actually worked?</h1>
       <p>A buffed character should win more, and a nerfed one less. <strong>${worked} of ${ranked.length} balance patches
-        did that, but only ${best.version} with strong evidence.</strong> Dota 2 is next: <a href="#roadmap">see the roadmap</a>.</p>
+        did that, but only ${best.version} with strong evidence.</strong> See also <a href="#reviews">what players said after each patch</a>.</p>
     </section>
     <div class="grid">
       <section class="card stat s4">
@@ -297,6 +297,135 @@ function plot(box, patch, c) {
   };
 }
 
+// What the reviews of each game show, checked by hand against docs/site/data.js.
+const REVIEW_NOTES = {
+  "Tekken 8": [
+    ["Both season launches went badly", "After 2.00 and 3.00, unhappy English reviews mentioned balance or the patch far more often than before."],
+    ["1.08.01 may not be about balance", "Unhappy English reviews were about twice as likely to mention stages, DLC or prices as before."],
+    ["3.00.02 was mostly a recovery", "It only just passed the limit, and followed the fall after 3.00."],
+  ],
+};
+
+function reviewsPage(name) {
+  const games = window.GAMESCOPE.reviews;
+  const chosen = games.find((g) => g.game === name) ?? games[0];
+  const { game, patches: rows, weekly, limit, typical, ordinaryDates } = chosen;
+  const isTekken = game === "Tekken 8";
+  const unusual = rows.filter((r) => r.verdict !== "usual range");
+  const falls = unusual.filter((r) => r.change < 0).sort((a, b) => a.change - b.change);
+  const worked = rows.filter((r) => ranked.some((p) => p.version === r.version && p.verdict.result === "worked"));
+  const quiet = worked.filter((r) => r.verdict === "usual range").length;
+  const percent = (n) => `${Math.round(n)}%`;
+  const at = (share) => share / 0.9; // the track runs from 0 to 90%
+  const ticks = [0, 20, 40, 60, 80];
+
+  const list = rows
+    .map((r) => {
+      const odd = r.verdict !== "usual range";
+      const known = isTekken && patches.some((p) => p.version === r.version);
+      const about = tipOf(`Patch ${r.version}`, [
+        ["Positive before", percent(r.before)],
+        ["Positive after", percent(r.after)],
+        ["Reviews before", r.reviewsBefore.toLocaleString("en-US")],
+        ["Reviews after", r.reviewsAfter.toLocaleString("en-US")],
+        ...(r.others ? [["Another patch within two weeks", r.others]] : []),
+      ]);
+      const tag = known ? "a" : "div";
+      return `<${tag} class="row ${odd ? "worked" : "unclear"}"${known ? ` href="${link(r.version)}"` : ""} ${about}>
+        <span class="name"><b>${r.version}</b><span>${day(r.released, { month: "short", year: "numeric" })}</span></span>
+        <span class="track">${ticks.map((t) => `<i class="tick" style="left:${at(t)}%"></i>`).join("")}
+          <i class="range" style="left:${at(Math.min(r.before, r.after))}%;width:${at(Math.abs(r.change))}%"></i>
+          <i class="was" style="left:${at(r.before)}%"></i><i class="dot" style="left:${at(r.after)}%"></i></span>
+        <span class="num">${signed(r.change, 0)}</span>
+        <span class="verdict"><span class="pill${odd ? " yes" : ""}">${{ "unusual fall": "Unusual fall", "unusual rise": "Unusual rise" }[r.verdict] ?? "Usual range"}</span></span>
+      </${tag}>`;
+    })
+    .join("");
+
+  const biggest = falls[0] ?? [...rows].sort((a, b) => Math.abs(b.change) - Math.abs(a.change))[0];
+  const notes = REVIEW_NOTES[game] ?? [];
+  main.innerHTML = `
+    ${games.length > 1 ? `<nav class="picker" aria-label="Game">${games.map((g) => `<a href="#reviews/${encodeURIComponent(g.game)}"${g === chosen ? ' aria-current="page"' : ""}>${g.game}</a>`).join("")}</nav>` : ""}
+    <section class="intro">
+      <h1>What did players say after each patch?</h1>
+      <p><strong>${unusual.length || "None"} of ${rows.length} ${game} patches moved Steam reviews more than usual${
+        falls.length ? `, and ${falls.length === unusual.length ? "all" : falls.length} of those were falls` : ""
+      }.</strong> The ${falls.length ? "sharpest fall" : "largest change"} came after ${biggest.version}: positive reviews went
+        from ${percent(biggest.before)} to ${percent(biggest.after)}.</p>
+    </section>
+    <div class="grid">
+      <section class="card s12"><div class="head"><div><h2>Positive reviews, week by week</h2>
+        <p>Share of new Steam reviews that recommend ${game}.${unusual.length ? " Dashed lines mark the patches where reviews moved more than usual." : ""}</p></div></div>
+        <div class="plot timeline"></div></section>
+      <section class="card s8 rank">
+        <div class="head"><div><h2>Before and after each patch</h2><p>Share of positive reviews in the two weeks before
+          and the two weeks after. The last number is the change, in percentage points.</p></div></div>
+        <div class="rows">${list}<div class="row axis" aria-hidden="true"><span></span><span class="track">${ticks
+          .map((t) => `<span style="left:${at(t)}%">${t}%</span>`)
+          .join("")}</span><span></span><span class="verdict"></span></div></div>
+        <div class="legend"><span><i class="ring"></i>Before</span><span class="worked"><i></i>After, unusual change</span>
+          <span class="unclear"><i></i>After, usual range</span></div>
+      </section>
+      <section class="card s4 wide"><div class="head"><h2>How to read this</h2></div>
+        <ul class="plain">
+          ${isTekken ? `<li><b>Good balance didn\u2019t win praise</b>${quiet === worked.length ? `None of the ${worked.length}` : `Only ${worked.length - quiet} of the ${worked.length}`}
+            patches that <a href="#overview">worked on win rates</a> moved reviews more than usual.</li>` : ""}
+          ${notes.map(([title, text]) => `<li><b>${title}</b>${text}</li>`).join("")}
+          <li><b>What counts as unusual</b>A change above ${limit.toFixed(0)} points. On ${ordinaryDates} dates with no patch nearby,
+            95% of changes were smaller, and half were under ${typical.toFixed(1)}.</li>
+          <li><b>What it can\u2019t show</b>Whether the patch was the cause. Reviewers can also change their vote later, and only the latest one is counted.</li>
+        </ul></section>
+    </div>`;
+  timeline(main.querySelector(".timeline"), chosen, unusual);
+}
+
+function timeline(box, { game, weekly }, marked) {
+  const weeks = weekly.map(([date, reviews, positive]) => ({ date, reviews, share: (positive / reviews) * 100, t: Date.parse(date) }));
+  const width = box.clientWidth;
+  const height = box.clientHeight;
+  const [left, right, top, bottom] = [40, 8, 24, 26];
+  const first = weeks[0].t;
+  const last = weeks.at(-1).t;
+  const x = (t) => left + ((t - first) / (last - first)) * (width - left - right);
+  const y = (share) => top + (1 - share / 100) * (height - top - bottom);
+  const grid = [0, 25, 50, 75, 100]
+    .map((s) => `<line x1="${left}" x2="${width - right}" y1="${y(s)}" y2="${y(s)}" stroke="rgb(255 255 255 / .08)"/><text x="${left - 8}" y="${y(s) + 4}" text-anchor="end">${s}%</text>`)
+    .join("");
+  const years = [2025, 2026]
+    .filter((year) => Date.parse(`${year}-01-01`) > first)
+    .map((year) => `<text x="${x(Date.parse(`${year}-01-01`))}" y="${height - 4}" text-anchor="middle">${year}</text>`)
+    .join("");
+  const taken = []; // label spans so far; the largest changes choose their side first
+  const marks = [...marked]
+    .sort((a, b) => Math.abs(b.change) - Math.abs(a.change))
+    .map((r) => {
+      const at = x(Date.parse(r.released));
+      const side = [[at + 2, at + 54, "start", 5], [at - 54, at - 2, "end", -5]].find(
+        ([from, to]) => from >= 0 && to <= width && taken.every(([f, t]) => to < f || from > t),
+      );
+      if (side) taken.push(side);
+      return `<line x1="${at}" x2="${at}" y1="${top - 6}" y2="${height - bottom}" stroke="rgb(255 255 255 / .4)" stroke-dasharray="3 4"/>${side ? `<text x="${at + side[3]}" y="${top - 10}" text-anchor="${side[2]}">${r.version}</text>` : ""}`;
+    })
+    .join("");
+  box.innerHTML = `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Weekly share of positive ${game} reviews. The numbers around each patch are listed below.">
+    ${grid}${years}${marks}
+    <path d="${weeks.map((w, i) => `${i ? "L" : "M"}${x(w.t).toFixed(1)} ${y(w.share).toFixed(1)}`).join("")}" fill="none" stroke="var(--text)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+    <circle class="cursor" r="5" fill="var(--text)" stroke="var(--card)" stroke-width="2" visibility="hidden"/></svg>`;
+  const cursor = box.querySelector(".cursor");
+  box.onpointermove = (event) => {
+    const at = event.clientX - box.getBoundingClientRect().left;
+    const w = weeks.reduce((a, b) => (Math.abs(x(b.t) - at) < Math.abs(x(a.t) - at) ? b : a));
+    cursor.setAttribute("visibility", "visible");
+    cursor.setAttribute("cx", x(w.t));
+    cursor.setAttribute("cy", y(w.share));
+    showTip(`<b>Week of ${day(w.date)}</b><div><span>Positive</span><span>${Math.round(w.share)}%</span></div><div><span>Reviews</span><span>${w.reviews.toLocaleString("en-US")}</span></div>`, event.clientX, event.clientY);
+  };
+  box.onpointerleave = () => {
+    cursor.setAttribute("visibility", "hidden");
+    tip.hidden = true;
+  };
+}
+
 function method() {
   main.innerHTML = `
     <section class="intro">
@@ -343,7 +472,7 @@ const ROADMAP = [
   ]],
   ["Done", [
     ["Tekken 8 patch ranking", "Eight patches ranked, each checked against a fake patch date."],
-    ["Steam reviews", "680,000 reviews of four games, collected and summarised by day."],
+    ["Steam reviews", "680,000 reviews of four games, and how Tekken 8\u2019s moved after each patch."],
     ["Automatic checks", "Every code change rebuilds and tests the whole pipeline."],
     ["This website", "Every character\u2019s change and daily win rate, patch by patch."],
   ]],
@@ -387,12 +516,15 @@ let shown = null;
 function route() {
   const [tab, version, name] = location.hash.slice(1).split("/").map(decodeURIComponent);
   if (location.hash === "#main") return;
-  const page = { patch: () => patchPage(tab, version, name), ...(dota.length && { dota: () => patchPage(tab, version, name) }), method, roadmap }[tab] ?? overview;
+  const page = { patch: () => patchPage(tab, version, name), ...(dota.length && { dota: () => patchPage(tab, version, name) }), reviews: () => reviewsPage(version), method, roadmap }[tab] ?? overview;
   tip.hidden = true;
   page();
   const current = page === overview ? "overview" : tab;
   for (const a of document.querySelectorAll("[data-tab]"))
     a.dataset.tab === current ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current");
+  const tabs = document.querySelector(".tabs"); // on a phone the tabs scroll sideways
+  const chosen = tabs.querySelector("[aria-current]");
+  if (chosen) tabs.scrollLeft = chosen.offsetLeft - (tabs.clientWidth - chosen.clientWidth) / 2;
   if (shown !== null) scrollTo({ top: 0, behavior: "instant" });
   shown = current;
 }
@@ -402,6 +534,7 @@ addEventListener("resize", () => {
   const box = main.querySelector(".plot");
   if (!box || innerWidth === lastWidth) return;
   lastWidth = innerWidth;
+  if (box.matches(".timeline")) return route();
   const patch = findPatch(...location.hash.slice(1).split("/"));
   const name = main.querySelector('[aria-pressed="true"]').dataset.name;
   plot(box, patch, patch.characters.find((c) => c.name === name));

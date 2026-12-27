@@ -37,7 +37,9 @@ WHERE app_id = %s AND captured_hour > now() - interval '14 days' ORDER BY captur
 """
 GAMES = """
 SELECT app_id, game FROM marts.dim_game
-WHERE app_id IN (SELECT app_id FROM marts.fct_reviews_daily) ORDER BY released_on
+WHERE app_id IN (SELECT app_id FROM marts.fct_reviews_daily)
+    AND app_id <> 570  -- its reviews are not saved from launch
+ORDER BY released_on
 """
 
 

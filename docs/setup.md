@@ -22,7 +22,7 @@ and writes their passwords to `.env`. It asks for your PostgreSQL admin password
 
 This loads new data into `raw`, uses dbt to rebuild and test the tables in `staging` and `marts`, then
 redraws the charts in `docs/` and refreshes the website's and dashboard's data. The first run downloads
-every review of four games, which takes a few hours. Stop it any time and run it again to carry on.
+every review of four games, and Dota 2's since February 2025. That takes a few hours. Stop it any time and run it again to carry on.
 
 ## 3. Download matches
 

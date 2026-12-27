@@ -18,6 +18,9 @@ From a sample of 24 million ranked Tekken 8 matches:
   moved clearly.
 - **Some apparent wins were already under way.** Patch 2.00.02 came before the largest fall in the
   study, 4.6 points for Jack-8, but his lead was shrinking before the patch arrived.
+- **Fixing balance and pleasing players were different things.** None of those four patches moved
+  Steam reviews more than usual, while both season launches were followed by sharp falls: positive
+  reviews went from 52% to 13% after 2.00, and from 66% to 22% after 3.00.
 
 The [full report](docs/tekken_ranking.md) covers every patch, how far to trust each result, and what
 this method can't show.
@@ -58,12 +61,17 @@ Win rates drift even when nothing is patched, so comparing before with after isn
 3. **Set the rule first.** What counts as "worked" was fixed after the first patch (3.02.01) and before the
    other seven were analysed.
 
+**Reviews are judged differently.** They come in waves, and a textbook margin of error raised a false
+alarm on about one in five dates with no patch. So a change counts as unusual only if it is larger than
+95% of the changes on dates with no patch nearby. It shows what players said, not what caused it.
+
 ## What's in the project
 
 | Part | Status |
 |---|---|
 | Tekken 8 patch ranking | Done: eight patches, 24 million matches compared |
 | Steam pipeline | Done: 680,000 reviews of four games, with player counts and prices still collecting |
+| Reviews around patches | Done: share of positive Steam reviews before and after 20 Tekken 8 patches |
 | Website and dashboard | Done: every character's change and daily win rate, patch by patch |
 | AI analyst | Built: turns a question into one checked, read-only query. Its answers have not been scored yet |
 | Dota 2 patch 7.41f | Collecting matches |

@@ -101,6 +101,8 @@ a.row:hover, button.row:hover { background: var(--raised); }
 .range { height: 4px; margin-top: -2px; border-radius: 9px; background: var(--c); opacity: .5; }
 .dot { width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 2px var(--card); }
 .chars .dot { width: 12px; height: 12px; margin: -6px 0 0 -6px; }
+.was, .legend i.ring { border: 2px solid var(--muted); background: var(--card); border-radius: 50%; }
+.was { width: 11px; height: 11px; margin: -5.5px 0 0 -5.5px; }
 .fake { width: 9px; height: 9px; margin: 9px 0 0 -4.5px; transform: rotate(45deg); border: 1.5px solid var(--muted); background: var(--card); }
 .axis .track { height: 26px; }
 .axis span span { transform: translate(-50%, -50%); color: var(--muted); font-size: 12px; white-space: nowrap; }
@@ -146,6 +148,7 @@ a.row:hover, button.row:hover { background: var(--raised); }
 .switch input:checked { background: var(--text); }
 .switch input:checked::after { transform: translateX(16px); background: var(--ink); }
 .plot { height: 230px; touch-action: pan-y; }
+.timeline { height: 260px; }
 .plot svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .plot text { fill: var(--muted); font-size: 12px; }
 
@@ -174,11 +177,13 @@ footer { margin-top: 28px; color: var(--muted); font-size: 13px; }
   .moves { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .detail { position: static; }
 }
+@media (max-width: 880px) {
+  .top { grid-template-columns: 1fr auto; }
+  .tabs { grid-column: 1 / -1; grid-row: 2; gap: 0; position: relative; overflow-x: auto; scrollbar-width: none; }
+  .tabs a { flex: 1 1 auto; text-align: center; padding: 11px 9px; font-size: 14px; }
+}
 @media (max-width: 740px) {
   :root { --radius: 22px; }
-  .top { grid-template-columns: 1fr auto; }
-  .tabs { grid-column: 1 / -1; grid-row: 2; gap: 0; }
-  .tabs a { flex: 1 1 auto; text-align: center; padding: 11px 4px; font-size: 14px; }
   .intro { grid-template-columns: minmax(0, 1fr); }
   .s4, .s5, .s7, .s8 { grid-column: 1 / -1 !important; }
   .card { padding: 18px 16px; }

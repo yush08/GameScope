@@ -18,6 +18,7 @@ class WebsiteDataTest(unittest.TestCase):
     def setUp(self):
         text = (ROOT / "docs" / "site" / "data.js").read_text(encoding="utf-8")
         data = text.removeprefix("window.GAMESCOPE = ").rstrip().removesuffix(";")
+        self.reviews = json.loads(data)["reviews"]
         self.patches = {patch["version"]: patch for patch in json.loads(data)["patches"]}
 
     def test_every_character_result_matches(self):
@@ -46,6 +47,20 @@ class WebsiteDataTest(unittest.TestCase):
     def test_every_day_is_included(self):
         days = sum(len(c["daily"]) for p in self.patches.values() for c in p["characters"])
         self.assertEqual(days, len(table("character_daily")))
+
+    def test_every_review_change_matches(self):
+        rows = table("patch_reviews")
+        patches = [(game["game"], p) for game in self.reviews for p in game["patches"]]
+        shown_order = [(game, p["version"]) for game, p in patches]
+        self.assertEqual(shown_order, [(r["game"], r["version"]) for r in rows])
+        for (_, shown), row in zip(patches, rows, strict=True):
+            self.assertAlmostEqual(shown["change"], shown["after"] - shown["before"], delta=0.02)
+            self.assertAlmostEqual(shown["after"], float(row["share_after"]) * 100, places=3)
+            unusual = abs(float(row["change"])) > float(row["usual_limit"])
+            self.assertEqual(unusual, shown["verdict"] != "usual range")
+        self.assertEqual(
+            sum(len(game["weekly"]) for game in self.reviews), len(table("reviews_weekly"))
+        )
 
 
 if __name__ == "__main__":

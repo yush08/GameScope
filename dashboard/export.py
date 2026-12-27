@@ -59,6 +59,24 @@ TABLES = {
         GROUP BY 1, 2, 3
         ORDER BY 1, 2, 3
     """,
+    "patch_reviews": """
+        SELECT game.game, review.version, (review.released_at AT TIME ZONE 'UTC')::date AS released_on,
+            review.reviews_before, review.reviews_after, review.share_before, review.share_after,
+            review.change, review.verdict, review.typical_change, review.usual_limit,
+            review.ordinary_dates, review.other_patches
+        FROM marts.mart_patch_reviews AS review
+        INNER JOIN marts.dim_game AS game USING (app_id)
+        ORDER BY game.game DESC, review.released_at DESC
+    """,
+    "reviews_weekly": """
+        SELECT game.game, date_trunc('week', daily.date_day)::date AS week, sum(daily.reviews) AS reviews,
+            sum(daily.positive_reviews) AS positive_reviews
+        FROM marts.fct_reviews_daily AS daily
+        INNER JOIN marts.dim_game AS game USING (app_id)
+        WHERE daily.app_id IN (SELECT app_id FROM marts.mart_patch_reviews)
+        GROUP BY 1, 2
+        ORDER BY 1 DESC, 2
+    """,
 }
 
 # The same columns for Dota 2. Heroes are picked less often than Tekken characters, so their win
@@ -68,7 +86,7 @@ DOTA_TABLES = {
         "'Tekken 8'", "'Dota 2'"
     )
     for name, query in TABLES.items()
-    if name != "character_daily"
+    if name in ("patch_verdict", "patch_impact")
 } | {
     "fake_range": "SELECT version, effect_low, effect_high FROM marts.mart_dota_patch_verdict_placebo",
     "character_daily": """
@@ -149,6 +167,47 @@ def website_data(tables: dict[str, list[dict]]) -> dict:
     }
 
 
+def review_data(tables: dict[str, list[dict]]) -> list[dict]:
+    """For each game, the share of positive Steam reviews around each patch and in each week."""
+    games = dict.fromkeys(row["game"] for row in tables["patch_reviews"])
+    return [
+        game_reviews(
+            game,
+            *(
+                [r for r in tables[t] if r["game"] == game]
+                for t in ("patch_reviews", "reviews_weekly")
+            ),
+        )
+        for game in games
+    ]
+
+
+def game_reviews(game: str, rows: list[dict], weeks: list[dict]) -> dict:
+    return {
+        "game": game,
+        "typical": points(rows[0]["typical_change"]),
+        "limit": points(rows[0]["usual_limit"]),
+        "ordinaryDates": int(rows[0]["ordinary_dates"]),
+        "patches": [
+            {
+                "version": row["version"],
+                "released": row["released_on"],
+                "before": points(row["share_before"]),
+                "after": points(row["share_after"]),
+                "change": points(row["change"]),
+                "reviewsBefore": int(row["reviews_before"]),
+                "reviewsAfter": int(row["reviews_after"]),
+                "verdict": row["verdict"],
+                "others": row["other_patches"],
+            }
+            for row in rows
+        ],
+        "weekly": [
+            [row["week"], int(row["reviews"]), int(row["positive_reviews"])] for row in weeks
+        ],
+    }
+
+
 def copy_csv(sql: psycopg.Cursor, query: str) -> str:
     with sql.copy(f"COPY ({query}) TO STDOUT (FORMAT csv, HEADER)") as copy:
         return b"".join(copy).decode()
@@ -183,7 +242,9 @@ def main() -> int:
     for name in TABLES:
         with (folder / f"{name}.csv").open(encoding="utf-8", newline="") as file:
             tables[name] = list(csv.DictReader(file))
-    save_script(site / "data.js", "GAMESCOPE", website_data(tables))
+    save_script(
+        site / "data.js", "GAMESCOPE", website_data(tables) | {"reviews": review_data(tables)}
+    )
     if dota["matches"]:
         data = website_data(dota)
         counts = {row["version"]: int(row["matches"]) for row in dota["matches"]}

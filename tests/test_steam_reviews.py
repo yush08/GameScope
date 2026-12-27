@@ -12,7 +12,7 @@ import steam_reviews as sr
 class SteamReviewsTest(unittest.TestCase):
     def test_ranges_cover_everything_once(self):
         end = datetime(2026, 12, 26, 9, 30, tzinfo=UTC)
-        for released in sr.RELEASED.values():
+        for released in sr.START.values():
             ranges = sr.date_ranges(released, end)
             self.assertLess(ranges[0][0], released)
             self.assertEqual(ranges[-1][1], end)
@@ -20,7 +20,7 @@ class SteamReviewsTest(unittest.TestCase):
                 self.assertEqual(previous_end, start)
 
     def test_update_starts_where_the_last_run_ended(self):
-        released = sr.RELEASED[1971870]
+        released = sr.START[1971870]
         covered, end = datetime(2026, 12, 1, 5, tzinfo=UTC), datetime(2026, 12, 10, tzinfo=UTC)
         ranges = sr.ranges_after(covered, released, end)
         self.assertEqual((ranges[0][0], ranges[-1][1], len(ranges)), (covered, end, 2))
