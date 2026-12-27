@@ -1,4 +1,5 @@
 // GameScope website. Draws everything from window.GAMESCOPE, which dashboard/export.py writes.
+// Early Dota 2 results come from window.GAMESCOPE_DOTA, which is loaded on this computer only.
 "use strict";
 
 const patches = window.GAMESCOPE.patches; // newest first
@@ -10,6 +11,12 @@ const ARROW =
   '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 12 12 4M5 4h7v7" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const KIND = { buff: "Buffed", nerf: "Nerfed", mixed: "Mixed", none: "Not changed" };
 let showAll = false;
+let dota = []; // Dota 2 patches in the same shape, filled in at the bottom
+const isDota = (patch) => dota.includes(patch);
+const findPatch = (tab, version) =>
+  tab === "dota"
+    ? (dota.find((p) => p.version === version) ?? dota[0])
+    : (patches.find((p) => p.version === version) ?? patches.find((p) => p.version === "1.04") ?? patches[0]);
 
 const signed = (n, digits = 1) => {
   const text = (Math.abs(n) + 1e-9).toFixed(digits); // so that 2.65 rounds up to 2.7
@@ -17,7 +24,7 @@ const signed = (n, digits = 1) => {
 };
 const day = (iso, options = { month: "short", day: "numeric", year: "numeric" }) =>
   new Date(iso + "T00:00Z").toLocaleDateString("en-US", { timeZone: "UTC", ...options });
-const link = (version, name) => `#patch/${version}${name ? "/" + encodeURIComponent(name) : ""}`;
+const link = (version, name, tab = "patch") => `#${tab}/${version}${name ? "/" + encodeURIComponent(name) : ""}`;
 const isClear = (c) => c.low > 0 || c.high < 0;
 // Already moving the same way, at half the size or more, before the patch came out.
 const wasDrifting = (c) => c.drift * c.effect > 0 && Math.abs(c.drift) >= Math.abs(c.effect) / 2;
@@ -128,8 +135,22 @@ function overview() {
     </div>`;
 }
 
-function patchPage(version, name) {
-  const patch = patches.find((p) => p.version === version) ?? patches.find((p) => p.version === "1.04") ?? patches[0];
+// The real result beside the fake-date one, so an early number is never seen without its check.
+function dotaCards({ verdict: v, matches }) {
+  const card = (title, about, value, low, high) => `<section class="card stat s4">
+      <div><h2>${title}</h2><span class="small muted">${about}</span></div>
+      <p class="big">${signed(value, 2)}<small>${signed(low, 2)} to ${signed(high, 2)}</small></p></section>`;
+  return `
+    ${card("Effect of the patch", "Points of win rate in the intended direction, with the 95% range", v.effect, v.low, v.high)}
+    ${card("Same test at a fake date", "One week before the patch. It should be near zero", v.fake, v.fakeLow, v.fakeHigh)}
+    <section class="card stat s4"><div><h2>Matches compared</h2><span class="small muted">All Pick, two weeks either side</span></div>
+      <p class="big">${Math.round(matches / 1000)}<small>thousand</small></p></section>`;
+}
+
+function patchPage(tab, version, name) {
+  const patch = findPatch(tab, version);
+  const early = isDota(patch);
+  const [one, many] = early ? ["hero", "heroes"] : ["character", "characters"];
   const changed = patch.characters.filter((c) => c.kind !== "none");
   const strongest = [...changed].sort((a, b) => Math.abs(b.effect) - Math.abs(a.effect))[0];
   const chosen = patch.characters.find((c) => c.name === name) ?? strongest;
@@ -144,24 +165,26 @@ function patchPage(version, name) {
     .map(([n, text]) => `${n} ${text}`)
     .join(", ");
 
+  const outcome = { worked: "It worked", backfired: "It backfired" }[v?.result] ?? "It had no clear effect";
   main.innerHTML = `
-    <nav class="picker" aria-label="Patch">${patches
-      .map((p) => `<a href="${link(p.version)}"${p === patch ? ' aria-current="page"' : ""}>${p.version}</a>`)
-      .join("")}</nav>
+    ${early ? '<p class="note preview"><b>Preview on this computer only.</b> Matches are still being collected, so every number here can change.</p>' : ""}
+    ${early && dota.length === 1 ? "" : `<nav class="picker" aria-label="Patch">${(early ? dota : patches)
+      .map((p) => `<a href="${link(p.version, "", tab)}"${p === patch ? ' aria-current="page"' : ""}>${p.version}</a>`)
+      .join("")}</nav>`}
     <section class="intro">
-      <h1>Patch ${patch.version}</h1>
+      <h1>${early ? "Dota 2 patch" : "Patch"} ${patch.version}</h1>
       <p>${day(patch.released)}. ${counts}. ${
         v
-          ? `<strong>${good ? `It worked, with ${v.evidence.toLowerCase()} evidence` : "It had no clear effect"}:</strong> characters moved ${signed(v.effect, 2)} points in the intended direction on average.`
+          ? `<strong>${early ? `So far, ${outcome.toLowerCase()}` : outcome}${good && v.evidence ? `, with ${v.evidence.toLowerCase()} evidence` : ""}.</strong> ${v.moved} of ${v.targeted} buffed or nerfed ${many} moved the right way. The average move, counting all ${v.targeted}, was ${signed(v.effect, 2)} points.`
           : "<strong>Not ranked,</strong> because its changes had no single direction."
       }</p>
     </section>
-    <div class="grid">
+    <div class="grid">${early ? dotaCards(patch) : ""}
       <section class="card s7 chars">
-        <div class="head"><div><h2>Change in win rate by character</h2>
-          <p>Two weeks after against two weeks before, in points, compared with unchanged characters. If a line
+        <div class="head"><div><h2>Change in win rate by ${one}</h2>
+          <p>Two weeks after against two weeks before, in points, compared with unchanged ${many}. If a line
           crosses zero, the change could be chance.</p></div>
-          <label class="switch"><input type="checkbox" role="switch"${all ? " checked" : ""}>Show unchanged characters</label></div>
+          <label class="switch"><input type="checkbox" role="switch"${all ? " checked" : ""}>Show unchanged ${many}</label></div>
         <div class="rows">${listed
           .map(
             (c) => `<button type="button" class="row ${c.kind}" data-name="${c.name}" aria-pressed="${c === chosen}"
@@ -179,8 +202,8 @@ function patchPage(version, name) {
     showAll = event.target.checked;
     const row = main.querySelector('[aria-pressed="true"]');
     const keep = showAll || !row.classList.contains("none") ? row.dataset.name : undefined;
-    history.replaceState(null, "", link(patch.version, keep));
-    patchPage(patch.version, keep);
+    history.replaceState(null, "", link(patch.version, keep, tab));
+    patchPage(tab, patch.version, keep);
     main.querySelector(".switch input").focus();
   });
   main.querySelector(".chars .rows").addEventListener("click", (event) => {
@@ -188,11 +211,11 @@ function patchPage(version, name) {
     if (!row) return;
     main.querySelector('[aria-pressed="true"]')?.setAttribute("aria-pressed", "false");
     row.setAttribute("aria-pressed", "true");
-    history.replaceState(null, "", link(patch.version, row.dataset.name));
+    history.replaceState(null, "", link(patch.version, row.dataset.name, tab));
     detail(patch, patch.characters.find((c) => c.name === row.dataset.name));
     if (innerWidth <= 1020) main.querySelector(".detail").scrollIntoView({ block: "start" });
   });
-  main.querySelector(".picker [aria-current]").scrollIntoView({ block: "nearest", inline: "center" });
+  main.querySelector(".picker [aria-current]")?.scrollIntoView({ block: "nearest", inline: "center" });
 }
 
 function detail(patch, c) {
@@ -210,9 +233,9 @@ function detail(patch, c) {
       <div><dt>Win rate</dt><dd>${c.after.toFixed(1)}%<small>from ${c.before.toFixed(1)}%</small></dd></div>
       <div><dt>Picks</dt><dd>${signed(picks, 0)}%<small>${c.picks.toFixed(1)}% of all picks</small></dd></div>
     </dl>
-    <h2 style="font-size:15px;margin-bottom:10px">Daily win rate, %</h2>
+    <h2 style="font-size:15px;margin-bottom:10px">${isDota(patch) ? "Win rate every two days, %" : "Daily win rate, %"}</h2>
     <div class="plot"></div>${note}
-    <p class="small muted" style="margin-top:14px">Flat lines are the averages before and after. Daily figures are not
+    <p class="small muted" style="margin-top:14px">Flat lines are the averages before and after. ${isDota(patch) ? "These" : "Daily"} figures are not
       adjusted for skill, so they can differ slightly from the win rates above.</p>`;
   plot(box.querySelector(".plot"), patch, c);
 }
@@ -248,7 +271,7 @@ function plot(box, patch, c) {
     .map((d, i) => `<text x="${x(d.t)}" y="${height - 4}" text-anchor="${i ? "end" : "start"}">${day(d.date, { month: "short", day: "numeric" })}</text>`)
     .join("");
 
-  box.innerHTML = `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${c.name}'s daily win rate averaged ${mean(before).toFixed(1)}% before patch ${patch.version} and ${mean(after).toFixed(1)}% after">
+  box.innerHTML = `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${c.name}'s win rate averaged ${mean(before).toFixed(1)}% before patch ${patch.version} and ${mean(after).toFixed(1)}% after">
     ${lines}${labels}
     <line x1="${x(release)}" x2="${x(release)}" y1="${top - 6}" y2="${height - bottom}" stroke="rgb(255 255 255 / .4)" stroke-dasharray="3 4"/>
     <text x="${x(release) + 7}" y="${top - 6}" dominant-baseline="middle">Patch ${patch.version}</text>
@@ -266,7 +289,7 @@ function plot(box, patch, c) {
     cursor.firstChild.setAttribute("x2", x(d.t));
     cursor.lastChild.setAttribute("cx", x(d.t));
     cursor.lastChild.setAttribute("cy", y(d.rate));
-    showTip(`<b>${day(d.date)}</b><div><span>Win rate</span><span>${d.rate.toFixed(1)}%</span></div><div><span>Sampled matches</span><span>${d.played.toLocaleString("en-US")}</span></div>`, event.clientX, event.clientY);
+    showTip(`<b>${isDota(patch) ? "Two days from " : ""}${day(d.date)}</b><div><span>Win rate</span><span>${d.rate.toFixed(1)}%</span></div><div><span>Sampled matches</span><span>${d.played.toLocaleString("en-US")}</span></div>`, event.clientX, event.clientY);
   };
   box.onpointerleave = () => {
     cursor.setAttribute("visibility", "hidden");
@@ -364,7 +387,7 @@ let shown = null;
 function route() {
   const [tab, version, name] = location.hash.slice(1).split("/").map(decodeURIComponent);
   if (location.hash === "#main") return;
-  const page = { patch: () => patchPage(version, name), method, roadmap }[tab] ?? overview;
+  const page = { patch: () => patchPage(tab, version, name), ...(dota.length && { dota: () => patchPage(tab, version, name) }), method, roadmap }[tab] ?? overview;
   tip.hidden = true;
   page();
   const current = page === overview ? "overview" : tab;
@@ -379,9 +402,21 @@ addEventListener("resize", () => {
   const box = main.querySelector(".plot");
   if (!box || innerWidth === lastWidth) return;
   lastWidth = innerWidth;
-  const [, version] = location.hash.slice(1).split("/");
-  const patch = patches.find((p) => p.version === version) ?? patches.find((p) => p.version === "1.04");
+  const patch = findPatch(...location.hash.slice(1).split("/"));
   const name = main.querySelector('[aria-pressed="true"]').dataset.name;
   plot(box, patch, patch.characters.find((c) => c.name === name));
 });
-route();
+
+// site/dota.js is not in the repository. When the Dota 2 results are final, commit it, add it to
+// index.html beside data.js, and keep only start().
+function start() {
+  dota = window.GAMESCOPE_DOTA?.patches ?? [];
+  document.querySelector('[data-tab="dota"]').hidden = !dota.length;
+  route();
+}
+if (["localhost", "127.0.0.1"].includes(location.hostname)) {
+  const script = document.createElement("script");
+  script.src = "site/dota.js";
+  script.onload = script.onerror = start;
+  document.head.append(script);
+} else start();

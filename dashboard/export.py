@@ -4,6 +4,9 @@
 
 Writes CSV files to dashboard/tables/ and the same results to docs/site/data.js. Both are read in
 place of the database, so they can be hosted without a password.
+
+The Dota 2 results are early, so they go only to docs/site/dota.js, which Git ignores and the
+website loads only on this computer.
 """
 
 import csv
@@ -58,6 +61,44 @@ TABLES = {
     """,
 }
 
+# The same columns for Dota 2. Heroes are picked less often than Tekken characters, so their win
+# rates are in two-day blocks counted from the patch, each named after the day it starts.
+DOTA_TABLES = {
+    name: query.replace("marts.mart_patch_", "marts.mart_dota_patch_").replace(
+        "'Tekken 8'", "'Dota 2'"
+    )
+    for name, query in TABLES.items()
+    if name != "character_daily"
+} | {
+    "fake_range": "SELECT version, effect_low, effect_high FROM marts.mart_dota_patch_verdict_placebo",
+    "character_daily": """
+        SELECT patch.version, own.hero AS character, block.date_day, count(*) AS games,
+            sum(side.won::integer) AS wins
+        FROM raw.dota_match AS match
+        INNER JOIN staging.patch AS patch
+            ON patch.game = 'Dota 2'
+            AND match.started_at >= patch.released_at - interval '14 days'
+            AND match.started_at < patch.released_at + interval '14 days'
+        INNER JOIN marts.mart_dota_patch_verdict USING (version)
+        CROSS JOIN LATERAL (
+            SELECT (date_bin('2 days', match.started_at, patch.released_at)
+                AT TIME ZONE 'UTC')::date AS date_day
+        ) AS block
+        CROSS JOIN LATERAL (
+            SELECT unnest(match.radiant_team) AS hero_id, match.radiant_win AS won
+            UNION ALL
+            SELECT unnest(match.dire_team), NOT match.radiant_win
+        ) AS side
+        INNER JOIN marts.dim_hero AS own USING (hero_id)
+        INNER JOIN marts.mart_dota_patch_impact AS impact
+            ON impact.version = patch.version AND impact.character_id = side.hero_id
+        WHERE match.game_mode = 22 AND match.avg_rank_tier IS NOT NULL
+        GROUP BY 1, 2, 3
+        ORDER BY 1, 2, 3
+    """,
+    "matches": "SELECT version, count(DISTINCT player) AS matches FROM staging.int_dota_match_week GROUP BY 1",
+}
+
 
 def points(share: str) -> float:
     return round(float(share) * 100, 4)
@@ -108,29 +149,51 @@ def website_data(tables: dict[str, list[dict]]) -> dict:
     }
 
 
+def copy_csv(sql: psycopg.Cursor, query: str) -> str:
+    with sql.copy(f"COPY ({query}) TO STDOUT (FORMAT csv, HEADER)") as copy:
+        return b"".join(copy).decode()
+
+
+def save_script(path: Path, variable: str, data: dict) -> None:
+    text = json.dumps(data, separators=(",", ":"))
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(f"window.{variable} = {text};\n", encoding="utf-8", newline="\n")
+    print(f"Saved docs/site/{path.name}")
+
+
 def main() -> int:
+    site = HERE.parent / "docs" / "site"
     folder = HERE / "tables"
     folder.mkdir(exist_ok=True)
     with psycopg.connect(dsn()) as db, db.cursor() as sql:
         for name, query in TABLES.items():
-            with sql.copy(f"COPY ({query}) TO STDOUT (FORMAT csv, HEADER)") as copy:
-                text = b"".join(copy).decode()
+            text = copy_csv(sql, query)
             rows = text.count("\n") - 1
             if not rows:  # a new database: keep the tables that came with the repository
                 print(f"Skipped {name}: no rows yet")
                 continue
             (folder / f"{name}.csv").write_text(text, encoding="utf-8", newline="\n")
             print(f"Saved dashboard/tables/{name}.csv, {rows} rows")
+        dota = {
+            name: list(csv.DictReader(copy_csv(sql, query).splitlines()))
+            for name, query in DOTA_TABLES.items()
+        }
 
     tables = {}
     for name in TABLES:
         with (folder / f"{name}.csv").open(encoding="utf-8", newline="") as file:
             tables[name] = list(csv.DictReader(file))
-    data = json.dumps(website_data(tables), separators=(",", ":"))
-    out = HERE.parent / "docs" / "site" / "data.js"
-    out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(f"window.GAMESCOPE = {data};\n", encoding="utf-8", newline="\n")
-    print("Saved docs/site/data.js")
+    save_script(site / "data.js", "GAMESCOPE", website_data(tables))
+    if dota["matches"]:
+        data = website_data(dota)
+        counts = {row["version"]: int(row["matches"]) for row in dota["matches"]}
+        for patch in data["patches"]:
+            patch["matches"] = counts[patch["version"]]
+        for row in dota["fake_range"]:
+            verdict = next(p for p in data["patches"] if p["version"] == row["version"])["verdict"]
+            verdict["fakeLow"] = points(row["effect_low"])
+            verdict["fakeHigh"] = points(row["effect_high"])
+        save_script(site / "dota.js", "GAMESCOPE_DOTA", data)
     return 0
 
 
