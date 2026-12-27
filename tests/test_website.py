@@ -1,0 +1,52 @@
+"""The website's data file must match the tables it was made from."""
+
+import csv
+import json
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def table(name: str) -> list[dict]:
+    path = ROOT / "dashboard" / "tables" / f"{name}.csv"
+    with path.open(encoding="utf-8", newline="") as file:
+        return list(csv.DictReader(file))
+
+
+class WebsiteDataTest(unittest.TestCase):
+    def setUp(self):
+        text = (ROOT / "docs" / "site" / "data.js").read_text(encoding="utf-8")
+        data = text.removeprefix("window.GAMESCOPE = ").rstrip().removesuffix(";")
+        self.patches = {patch["version"]: patch for patch in json.loads(data)["patches"]}
+
+    def test_every_character_result_matches(self):
+        rows = table("patch_impact")
+        shown = {
+            (version, character["name"]): character
+            for version, patch in self.patches.items()
+            for character in patch["characters"]
+        }
+        self.assertEqual(len(shown), len(rows))
+        for row in rows:
+            character = shown[row["version"], row["character"]]
+            self.assertEqual(character["kind"], row["change_type"])
+            self.assertAlmostEqual(character["effect"], float(row["effect"]) * 100, places=3)
+            self.assertAlmostEqual(character["drift"], float(row["drift_before"]) * 100, places=3)
+
+    def test_every_verdict_matches(self):
+        rows = table("patch_verdict")
+        self.assertEqual(sum("verdict" in p for p in self.patches.values()), len(rows))
+        for row in rows:
+            verdict = self.patches[row["version"]]["verdict"]
+            self.assertEqual(verdict["result"], row["verdict"])
+            self.assertEqual(verdict["evidence"] is not None, row["verdict"] == "worked")
+            self.assertAlmostEqual(verdict["effect"], float(row["intended_effect"]) * 100, places=3)
+
+    def test_every_day_is_included(self):
+        days = sum(len(c["daily"]) for p in self.patches.values() for c in p["characters"])
+        self.assertEqual(days, len(table("character_daily")))
+
+
+if __name__ == "__main__":
+    unittest.main()

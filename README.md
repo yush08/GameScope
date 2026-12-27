@@ -1,94 +1,95 @@
 # GameScope
 
-What keeps players playing, and what does a balance patch do to them? GameScope studies five live
-games. Tekken 8 and Dota 2 carry the patch analysis; Marvel Rivals, Mortal Kombat 1 and Where
-Winds Meet are compared on Steam player counts and reviews.
-
-**Status:** Phase 1, the Steam pipeline, is finished. Phase 2, Tekken 8 patch
-impact, has ranked eight patches. Phase 3, Dota 2 patch 7.41f, is collecting matches.
-See [data_checks.md](data_checks.md) for what each source provides.
-
-![Weekly share of positive Steam reviews since launch, and recent hourly players, for four games](docs/daily_overview.png)
-
-**Which Tekken 8 patches worked?** [Four of eight](docs/tekken_ranking.md) moved win rates the
-intended way, only one of them (1.04) with strong evidence. The other four made no clear difference.
+**Do balance patches in live games actually work?** GameScope collects match, player and review data
+for five games, and measures whether the characters a patch targeted really got stronger or weaker.
 
 ![Average intended effect of eight Tekken 8 patches with 95% intervals](docs/tekken_ranking.png)
 
-## Collected data
+## What I found
 
-GitHub Actions saves three datasets on the [`data` branch](../../tree/data):
+From a sample of 27 million ranked Tekken 8 matches:
 
-- `steam_players/`: each game's Steam player count, hourly
-- `dota_heroes/`: Dota 2 picks and wins per hero, daily
-- `steam_prices/`: each game's US Steam price, daily
+- **Four of eight patches moved win rates the way they were meant to, but only one did so with strong
+  evidence.** Patch 1.04 moved its 14 targeted characters 0.73 points in the intended direction
+  (95% interval 0.59 to 0.87).
+- **Bigger patches did not have bigger effects.** Patch 3.01.01 nerfed 28 characters, and none of them
+  moved clearly.
+- **Some apparent wins were already under way.** Patch 2.00.02 came before the largest fall in the
+  study, 4.6 points for Jack-8, but his lead was shrinking before the patch arrived.
 
-To collect them yourself (Python 3.12, nothing to install):
+The [full report](docs/tekken_ranking.md) covers every patch, how far to trust each result, and what
+this method can't show.
 
-```
-python collectors/steam_players.py
-python collectors/dota_heroes.py
-python collectors/steam_prices.py
-```
+## How it works
 
-## Database
-
-GameScope needs PostgreSQL 16 or later. This creates the `gamescope` database, its raw tables, a
-loading user and a read-only user, and writes their passwords to `.env`. It asks for your PostgreSQL
-admin password and is safe to rerun:
-
-```
-python db/setup.py
-```
-
-Then install the packages and bring everything up to date. The first run downloads every review of
-four games, which takes a few hours; stop it any time and run it again to carry on:
-
-```
-python -m venv .venv
-.venv/Scripts/python -m pip install -r requirements.txt
-.venv/Scripts/python pipeline.py
+```mermaid
+flowchart LR
+    steam[Steam<br/>players, reviews, prices] --> raw
+    wavu[Wavu Wank<br/>Tekken 8 matches] --> raw
+    dota[OpenDota<br/>Dota 2 matches] --> raw
+    subgraph pg [PostgreSQL]
+        raw[raw<br/>as collected] -->|dbt| staging[staging<br/>cleaned] -->|dbt| marts[marts<br/>results]
+    end
+    marts --> report[Report and charts]
+    marts --> site[Website and dashboard]
+    marts --> ai[AI analyst<br/>read-only]
 ```
 
-On Linux, use `.venv/bin/python`. Authors' Steam IDs are not stored.
+- **Collection:** GitHub Actions saves player counts, prices and Dota 2 hero totals to the
+  [`data` branch](../../tree/data). The large downloads can be stopped and resumed without losing or
+  repeating rows.
+- **Modelling:** dbt builds and tests every table, from raw rows to patch verdicts.
+- **Checks:** every push runs the unit tests, then builds the whole pipeline on an empty database.
 
-The Tekken 8 matches are a separate download, about an hour per patch. Give it the patch's release
-time in UTC, then run `pipeline.py` again:
+**Built with** Python, SQL, PostgreSQL, dbt, GitHub Actions, Streamlit, JavaScript and the Claude API.
+
+## How the effect is measured
+
+Win rates drift even when nothing is patched, so comparing before with after isn't enough.
+
+1. **Compare with untouched characters.** Each targeted character's change is measured against the
+   characters the patch left alone, over the same two weeks before and after, within the same region
+   and skill band (difference-in-differences).
+2. **Repeat it on a fake patch date.** The same test runs on a made-up date a week before each patch,
+   where the effect should be about zero. No patch "worked" there, but seven of the eight leaned slightly that way, so I rate small
+   effects as weak evidence.
+3. **Set the rule first.** What counts as "worked" was fixed after the first patch (3.02.01) and before the
+   other seven were analysed.
+
+## What's in the project
+
+| Part | Status |
+|---|---|
+| Tekken 8 patch ranking | Done: eight patches, 27 million matches |
+| Steam pipeline | Done: 680,000 reviews of four games, with player counts and prices still collecting |
+| Website and dashboard | Done: every character's change and daily win rate, patch by patch |
+| AI analyst | Built: turns a question into one checked, read-only query. Its answers have not been scored yet |
+| Dota 2 patch 7.41f | Collecting matches |
+| Player-count forecast | Planned, once there are enough weeks of history |
+
+![Weekly share of positive Steam reviews since launch, and recent hourly players, for four games](docs/daily_overview.png)
+
+## Try it
+
+The dashboard needs no database or keys, only Python 3.12:
 
 ```
-.venv/Scripts/python loaders/tekken_replays.py 2026-08-19T22:00
+git clone https://github.com/yush08/GameScope.git
+cd GameScope
+pip install -r dashboard/requirements.txt
+python -m streamlit run dashboard/app.py
 ```
 
-Dota 2 matches work the same way, but OpenDota's free limit spreads one patch over about four days:
+To run the full pipeline, the website or the AI analyst, see [docs/setup.md](docs/setup.md).
 
-```
-.venv/Scripts/python loaders/dota_matches.py 2026-09-15T18:44
-```
+**Where to look first:** [the patch-effect SQL](dbt/macros/patch_impact.sql),
+[the resumable match loader](loaders/tekken_replays.py),
+[the AI analyst's query guard](analyst/guard.py) and [what each source provides](data_checks.md).
 
-`pipeline.py` loads new data into `raw`, uses dbt to rebuild and test the tables in `staging` and
-`marts`, then redraws the charts in `docs/`. The main tables are `marts.fct_players_daily` and
-`marts.fct_reviews_daily`, with one row per game per day.
+## Credits
 
-## Dashboard
-
-```
-.venv/Scripts/python -m pip install -r dashboard/requirements.txt
-.venv/Scripts/python -m streamlit run dashboard/app.py
-```
-
-It shows the Tekken 8 ranking, every character's change in each patch, and daily win rates. It reads
-the small files in `dashboard/tables/`, which `pipeline.py` refreshes, so it needs no database.
-
-## Tests
-
-```
-.venv/Scripts/python -m unittest discover -s tests
-```
-
-GitHub runs these on every push, then builds the whole pipeline on an empty database with made-up
-reviews.
-
-Dota 2 match data comes from [OpenDota](https://www.opendota.com), Tekken 8 match data from
-[Wavu Wank](https://wank.wavu.wiki).
+Tekken 8 matches come from [Wavu Wank](https://wank.wavu.wiki), Dota 2 data from
+[OpenDota](https://www.opendota.com), and player counts, reviews and prices from Steam. Reviewers'
+Steam IDs are not stored.
 
 Not affiliated with or endorsed by Valve, NetEase, Bandai Namco or Warner Bros. Games.

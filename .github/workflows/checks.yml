@@ -44,3 +44,5 @@ jobs:
             -f tests/fixtures/reviews.sql
       - name: Run the pipeline
         run: python pipeline.py --no-reviews
+      - name: Attack the AI analyst's limits
+        run: python analyst/check_limits.py

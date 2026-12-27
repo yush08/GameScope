@@ -54,14 +54,14 @@ before their patch, so small effects may be partly drift.
 - **2.03.01, weak:** its fake-date value is two thirds of its effect, so drift could explain most of it.
 - **2.02, hard to judge:** only seven characters were left alone to compare with.
 
-The "worked" rule was fixed before these results were seen. These strength ratings were added
+The "worked" rule was fixed after 3.02.01 was analysed and before the other seven were. These strength ratings were added
 afterwards.
 
 ## How it was measured
 
 - **Data:** 27 million sampled ranked matches from [Wavu Wank](https://wank.wavu.wiki), one 700-second
-  window in every six, from 14 days before each patch to 14 days after. This count includes the
-  matches around 1.11.
+  window in every six, from 14 days before each patch to 14 days after. The matches around 1.11
+  add another 3 million.
 - **Rule:** a patch *worked* if its buffed characters rose and its nerfed ones fell, on average, with
   the whole 95% interval above zero. It *backfired* if the whole interval is below zero. Characters
   with mixed changes are left out.
