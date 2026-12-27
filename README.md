@@ -3,11 +3,13 @@
 **Do balance patches in live games actually work?** GameScope collects match, player and review data
 for five games, and measures whether the characters a patch targeted really got stronger or weaker.
 
+**[See the live site](https://yush08.github.io/GameScope/)** · [Read the report](docs/tekken_ranking.md)
+
 ![Average intended effect of eight Tekken 8 patches with 95% intervals](docs/tekken_ranking.png)
 
 ## What I found
 
-From a sample of 27 million ranked Tekken 8 matches:
+From a sample of 24 million ranked Tekken 8 matches:
 
 - **Four of eight patches moved win rates the way they were meant to, but only one did so with strong
   evidence.** Patch 1.04 moved its 14 targeted characters 0.73 points in the intended direction
@@ -60,7 +62,7 @@ Win rates drift even when nothing is patched, so comparing before with after isn
 
 | Part | Status |
 |---|---|
-| Tekken 8 patch ranking | Done: eight patches, 27 million matches |
+| Tekken 8 patch ranking | Done: eight patches, 24 million matches compared |
 | Steam pipeline | Done: 680,000 reviews of four games, with player counts and prices still collecting |
 | Website and dashboard | Done: every character's change and daily win rate, patch by patch |
 | AI analyst | Built: turns a question into one checked, read-only query. Its answers have not been scored yet |

@@ -176,7 +176,7 @@ footer { margin-top: 28px; color: var(--muted); font-size: 13px; }
   :root { --radius: 22px; }
   .top { grid-template-columns: 1fr auto; }
   .tabs { grid-column: 1 / -1; grid-row: 2; }
-  .tabs a { flex: 1; text-align: center; padding: 11px 8px; }
+  .tabs a { flex: 1 1 auto; text-align: center; padding: 11px 6px; }
   .intro { grid-template-columns: minmax(0, 1fr); }
   .s4, .s5, .s7, .s8 { grid-column: 1 / -1 !important; }
   .card { padding: 18px 16px; }

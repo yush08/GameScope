@@ -91,7 +91,7 @@ function overview() {
     <section class="intro">
       <h1>Which Tekken 8 patches actually worked?</h1>
       <p>A buffed character should win more, and a nerfed one less. <strong>${worked} of ${ranked.length} balance patches
-        did that, but only ${best.version} with strong evidence.</strong></p>
+        did that, but only ${best.version} with strong evidence.</strong> Dota 2 is next: <a href="#roadmap">see the roadmap</a>.</p>
     </section>
     <div class="grid">
       <section class="card stat s4">
@@ -305,6 +305,41 @@ function method() {
     </div>`;
 }
 
+// Update by hand when something moves, along with the date.
+const ROADMAP_UPDATED = "2026-12-27";
+const ROADMAP = [
+  ["In progress", [
+    ["Dota 2 patch 7.41f", "Collecting matches from OpenDota, about half done. It gets the same test as the Tekken 8 patches."],
+    ["Hourly player counts", "Saving Steam player counts for five games. The forecast needs a few weeks of them."],
+    ["AI analyst", "Turns a question in plain English into a safe, read-only database query. It is built, but its answers have not been scored yet."],
+  ]],
+  ["Planned", [
+    ["Dota 2 results on this site", "Every hero\u2019s change around 7.41f, next to the Tekken 8 patches."],
+    ["Player-count forecast", "Predict each game\u2019s daily players, and show how far off the predictions were."],
+    ["AI analyst accuracy", "Score its answers on questions with known answers, then publish the result."],
+  ]],
+  ["Done", [
+    ["Tekken 8 patch ranking", "Eight patches ranked, each checked against a fake patch date."],
+    ["Steam reviews", "680,000 reviews of four games, collected and summarised by day."],
+    ["Automatic checks", "Every code change rebuilds and tests the whole pipeline."],
+    ["This website", "Every character\u2019s change and daily win rate, patch by patch."],
+  ]],
+];
+
+function roadmap() {
+  main.innerHTML = `
+    <section class="intro">
+      <h1>What\u2019s done and what\u2019s next</h1>
+      <p><strong>GameScope is a work in progress.</strong> The Tekken 8 results are finished. Dota 2 and a player-count
+        forecast come next. Updated ${day(ROADMAP_UPDATED)}.</p>
+    </section>
+    <div class="grid">${ROADMAP.map(
+      ([title, items], i) => `<section class="card s4${i === 2 ? " wide" : ""}">
+        <div class="head"><h2>${title}</h2><span class="pill">${items.length}</span></div>
+        <ul class="plain">${items.map(([name, text]) => `<li><b>${name}</b>${text}</li>`).join("")}</ul></section>`,
+    ).join("")}</div>`;
+}
+
 function showTip(html, x, y) {
   tip.innerHTML = html;
   tip.hidden = false;
@@ -329,7 +364,7 @@ let shown = null;
 function route() {
   const [tab, version, name] = location.hash.slice(1).split("/").map(decodeURIComponent);
   if (location.hash === "#main") return;
-  const page = { patch: () => patchPage(version, name), method }[tab] ?? overview;
+  const page = { patch: () => patchPage(version, name), method, roadmap }[tab] ?? overview;
   tip.hidden = true;
   page();
   const current = page === overview ? "overview" : tab;
