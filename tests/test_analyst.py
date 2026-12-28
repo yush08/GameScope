@@ -53,7 +53,7 @@ BAD = [
     "SELECT * FROM pg_user",
     "SELECT * FROM information_schema.tables",
     "SELECT * FROM dim_game WHERE app_id IN (SELECT app_id FROM raw.steam_review)",
-    "SELECT * FROM mart_dota_patch_verdict",
+    "SELECT * FROM raw.dota_match",
     # The name exists only inside the inner query, so the outer one would reach the system view.
     "SELECT * FROM (WITH pg_user AS (SELECT 1) SELECT * FROM pg_user) a, pg_user",
     "WITH RECURSIVE r AS (SELECT 1 AS n UNION ALL SELECT n + 1 FROM r) SELECT * FROM r",

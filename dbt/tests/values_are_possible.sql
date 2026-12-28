@@ -4,6 +4,7 @@ where not (low_players <= avg_players and avg_players <= peak_players)
 union all
 select 'reviews', app_id::text from {{ ref('fct_reviews_daily') }}
 where share_positive not between 0 and 1 or positive_reviews > reviews
+    or copied_reviews > reviews or copied_positive_reviews > copied_reviews
 union all
 select 'price', app_id::text from {{ ref('stg_steam_prices') }}
 where price > full_price or discount_pct not between 0 and 100

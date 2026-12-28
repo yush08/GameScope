@@ -21,9 +21,17 @@ From a sample of 24 million ranked Tekken 8 matches:
 - **Fixing balance and pleasing players were different things.** None of those four patches moved
   Steam reviews more than usual, while both season launches were followed by sharp falls: positive
   reviews went from 52% to 13% after 2.00, and from 66% to 22% after 3.00.
+- **No Dota 2 patch clearly changed its reviews.** Of 20 patches, only 7.42 was followed by an unusual
+  rise, and that came with the Steam Awards: the same jump happened a year earlier with no patch nearby.
 
 The [full report](docs/tekken_ranking.md) covers every patch, how far to trust each result, and what
 this method can't show.
+
+And from 801,000 matches of Dota 2, by the same test:
+
+- **Patch 7.41f worked, through its nerfs.** The 21 nerfed heroes fell 1.03 points on average, while the
+  8 buffed ones did not move. Over all 29 the effect is 0.74 points (95% interval 0.52 to 0.96), with
+  fair evidence. The [Dota 2 report](docs/dota_7.41f.md) has the details.
 
 ## How it works
 
@@ -64,17 +72,19 @@ Win rates drift even when nothing is patched, so comparing before with after isn
 **Reviews are judged differently.** They come in waves, and a textbook margin of error raised a false
 alarm on about one in five dates with no patch. So a change counts as unusual only if it is larger than
 95% of the changes on dates with no patch nearby. It shows what players said, not what caused it.
+Copied text is left out: about one in ten Dota 2 reviews used words posted 50 or more times that day,
+mostly "The Best Game", and nearly all of them were positive.
 
 ## What's in the project
 
 | Part | Status |
 |---|---|
 | Tekken 8 patch ranking | Done: eight patches, 24 million matches compared |
-| Steam pipeline | Done: 680,000 reviews of four games, with player counts and prices still collecting |
-| Reviews around patches | Done: share of positive Steam reviews before and after 20 Tekken 8 patches |
+| Dota 2 patch 7.41f | Done: 801,000 matches compared. See the [report](docs/dota_7.41f.md) |
+| Steam pipeline | Done: 1.2 million reviews of five games, with player counts and prices still collecting |
+| Reviews around patches | Done: share of positive Steam reviews before and after 20 Tekken 8 and 20 Dota 2 patches |
 | Website and dashboard | Done: every character's change and daily win rate, patch by patch |
 | AI analyst | Built: turns a question into one checked, read-only query. Its answers have not been scored yet |
-| Dota 2 patch 7.41f | Collecting matches |
 | Player-count forecast | Planned, once there are enough weeks of history |
 
 ![Weekly share of positive Steam reviews since launch, and recent hourly players, for four games](docs/daily_overview.png)

@@ -7,5 +7,3 @@ __pycache__/
 dbt/target/
 dbt/logs/
 .claude/
-# Early Dota 2 numbers, for this computer only until every match is in.
-docs/site/dota.js

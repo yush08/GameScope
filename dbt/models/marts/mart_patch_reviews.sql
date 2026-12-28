@@ -1,4 +1,5 @@
 -- How the share of positive Steam reviews changed around each patch of a game with saved reviews.
+-- Copied text is left out (see int_steam_review_votes).
 -- Reviews come in waves, so a textbook margin of error is far too narrow. Each change is judged
 -- against ordinary dates instead: the same comparison on every date with no patch within 14 days.
 with patch as (
@@ -21,15 +22,25 @@ around as (
         avg(review.voted_up::integer) filter (where review.created_at >= patch.released_at)
             as share_after
     from patch
-    inner join {{ ref('stg_steam_reviews') }} as review
+    inner join {{ ref('int_steam_review_votes') }} as review
         on review.app_id = patch.app_id
+        and not review.is_copied
         and review.created_at >= patch.released_at - interval '14 days'
         and review.created_at < patch.released_at + interval '14 days'
     -- Skip patches whose two weeks after are not all downloaded yet.
     where patch.released_at + interval '14 days'
-        <= (select max(latest.created_at) from {{ ref('stg_steam_reviews') }} as latest
+        <= (select max(latest.created_at) from {{ ref('int_steam_review_votes') }} as latest
             where latest.app_id = patch.app_id)
     group by patch.app_id, patch.game, patch.version, patch.released_at
+),
+
+daily as (
+    select
+        app_id,
+        date_day,
+        reviews - copied_reviews as reviews,
+        positive_reviews - copied_positive_reviews as positive_reviews
+    from {{ ref('fct_reviews_daily') }}
 ),
 
 ordinary as (
@@ -42,8 +53,8 @@ ordinary as (
             - sum(near.positive_reviews) filter (where near.date_day < day.date_day)::numeric
             / sum(near.reviews) filter (where near.date_day < day.date_day)
         ) as change
-    from {{ ref('fct_reviews_daily') }} as day
-    inner join {{ ref('fct_reviews_daily') }} as near
+    from daily as day
+    inner join daily as near
         on near.app_id = day.app_id
         and near.date_day between day.date_day - 14 and day.date_day + 13
     where day.app_id in (select app_id from patch)

@@ -1,4 +1,4 @@
-"""Download Steam reviews into raw.steam_review: every one, or for Dota 2 those since February 2025.
+"""Download Steam reviews into raw.steam_review: every one, or for Dota 2 those since December 2024.
 
     python loaders/steam_reviews.py                 # all five games
     python loaders/steam_reviews.py --apps 1971870
@@ -31,7 +31,7 @@ from common import fetch_parsed, log, setup_logging
 
 URL = "https://api.steampowered.com/IUserReviewsService/GetAppReviews/v1/?input_json="
 # The first day to download: each game's launch, except for Dota 2. It has 2.9 million reviews since
-# 2013, and the patches studied start in February 2025.
+# 2013, and the patches studied start in February 2025. The 60 days before are fetched too.
 START = {
     1971870: datetime(2023, 9, 19, tzinfo=UTC),
     1778820: datetime(2024, 1, 25, tzinfo=UTC),

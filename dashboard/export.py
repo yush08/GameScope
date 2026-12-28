@@ -21,7 +21,13 @@ sys.path.insert(0, str(HERE.parent / "loaders"))
 from db import dsn
 
 # Judged by hand in docs/tekken_ranking.md, from the fake-date check and what else changed.
-EVIDENCE = {"1.04": "Strong", "1.09.01": "Fair", "2.00.02": "Weak", "2.03.01": "Weak"}
+EVIDENCE = {
+    "1.04": "Strong",
+    "1.09.01": "Fair",
+    "2.00.02": "Weak",
+    "2.03.01": "Weak",
+    "7.41f": "Fair",
+}
 
 TABLES = {
     "patch_verdict": """
@@ -69,8 +75,9 @@ TABLES = {
         ORDER BY game.game DESC, review.released_at DESC
     """,
     "reviews_weekly": """
-        SELECT game.game, date_trunc('week', daily.date_day)::date AS week, sum(daily.reviews) AS reviews,
-            sum(daily.positive_reviews) AS positive_reviews
+        SELECT game.game, date_trunc('week', daily.date_day)::date AS week,
+            sum(daily.reviews - daily.copied_reviews) AS reviews,
+            sum(daily.positive_reviews - daily.copied_positive_reviews) AS positive_reviews
         FROM marts.fct_reviews_daily AS daily
         INNER JOIN marts.dim_game AS game USING (app_id)
         WHERE daily.app_id IN (SELECT app_id FROM marts.mart_patch_reviews)
@@ -89,32 +96,42 @@ DOTA_TABLES = {
     if name in ("patch_verdict", "patch_impact")
 } | {
     "fake_range": "SELECT version, effect_low, effect_high FROM marts.mart_dota_patch_verdict_placebo",
+    # Counted by hero number before the names are joined: sorting every pick by name is far slower.
     "character_daily": """
-        SELECT patch.version, own.hero AS character, block.date_day, count(*) AS games,
-            sum(side.won::integer) AS wins
-        FROM raw.dota_match AS match
-        INNER JOIN staging.patch AS patch
-            ON patch.game = 'Dota 2'
-            AND match.started_at >= patch.released_at - interval '14 days'
-            AND match.started_at < patch.released_at + interval '14 days'
-        INNER JOIN marts.mart_dota_patch_verdict USING (version)
-        CROSS JOIN LATERAL (
-            SELECT (date_bin('2 days', match.started_at, patch.released_at)
-                AT TIME ZONE 'UTC')::date AS date_day
-        ) AS block
-        CROSS JOIN LATERAL (
-            SELECT unnest(match.radiant_team) AS hero_id, match.radiant_win AS won
+        WITH match AS MATERIALIZED (
+            SELECT patch.version, match.radiant_team, match.dire_team, match.radiant_win,
+                (date_bin('2 days', match.started_at, patch.released_at)
+                    AT TIME ZONE 'UTC')::date AS date_day
+            FROM raw.dota_match AS match
+            INNER JOIN staging.patch AS patch
+                ON patch.game = 'Dota 2'
+                AND match.started_at >= patch.released_at - interval '14 days'
+                AND match.started_at < patch.released_at + interval '14 days'
+            INNER JOIN marts.mart_dota_patch_verdict USING (version)
+            WHERE match.game_mode = 22 AND match.avg_rank_tier IS NOT NULL
+        ),
+        pick AS (
+            SELECT version, date_day, unnest(radiant_team) AS hero_id, radiant_win AS won FROM match
             UNION ALL
-            SELECT unnest(match.dire_team), NOT match.radiant_win
-        ) AS side
+            SELECT version, date_day, unnest(dire_team), NOT radiant_win FROM match
+        ),
+        hero_day AS (
+            SELECT version, hero_id, date_day, count(*) AS games, sum(won::integer) AS wins
+            FROM pick
+            GROUP BY version, hero_id, date_day
+        )
+        SELECT hero_day.version, own.hero AS character, hero_day.date_day, hero_day.games, hero_day.wins
+        FROM hero_day
         INNER JOIN marts.dim_hero AS own USING (hero_id)
         INNER JOIN marts.mart_dota_patch_impact AS impact
-            ON impact.version = patch.version AND impact.character_id = side.hero_id
-        WHERE match.game_mode = 22 AND match.avg_rank_tier IS NOT NULL
-        GROUP BY 1, 2, 3
+            ON impact.version = hero_day.version AND impact.character_id = hero_day.hero_id
         ORDER BY 1, 2, 3
     """,
-    "matches": "SELECT version, count(DISTINCT player) AS matches FROM staging.int_dota_match_week GROUP BY 1",
+    "matches": """
+        SELECT version, count(*) AS matches
+        FROM (SELECT DISTINCT version, player FROM staging.int_dota_match_week) AS match
+        GROUP BY version
+    """,
 }
 
 

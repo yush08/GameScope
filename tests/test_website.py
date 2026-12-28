@@ -62,6 +62,20 @@ class WebsiteDataTest(unittest.TestCase):
             sum(len(game["weekly"]) for game in self.reviews), len(table("reviews_weekly"))
         )
 
+    def test_dota_verdict_matches_its_heroes(self):
+        text = (ROOT / "docs" / "site" / "dota.js").read_text(encoding="utf-8")
+        data = text.removeprefix("window.GAMESCOPE_DOTA = ").rstrip().removesuffix(";")
+        for patch in json.loads(data)["patches"]:
+            sign = {"buff": 1, "nerf": -1}
+            moves = [
+                hero["effect"] * sign[hero["kind"]]
+                for hero in patch["characters"]
+                if hero["kind"] in sign
+            ]
+            self.assertEqual(len(moves), patch["verdict"]["targeted"])
+            self.assertAlmostEqual(sum(moves) / len(moves), patch["verdict"]["effect"], delta=0.01)
+            self.assertEqual(sum(move > 0 for move in moves), patch["verdict"]["moved"])
+
 
 if __name__ == "__main__":
     unittest.main()

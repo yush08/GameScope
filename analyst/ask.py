@@ -42,8 +42,9 @@ Rules for the query:
 - Rates, shares, effects and intervals are fractions: 0.0073 means 0.73 percentage points.
 
 About the data:
-- Tekken 8 has labelled patches, listed in mart_patch_verdict and mart_patch_impact. Those are the
-  only patches with in-game results. `change_type` is buff, nerf, mixed or none.
+- Tekken 8 has labelled patches, listed in mart_patch_verdict and mart_patch_impact. Dota 2
+  has one, 7.41f, in the tables starting mart_dota_patch_, with the same columns; `character` is the
+  hero. Those are the only patches with in-game results. `change_type` is buff, nerf, mixed or none.
 - `effect` is the change in win rate caused by the patch, as estimated against characters it left
   alone. Prefer it over `change`. It is clear only when effect_low and effect_high are both above
   or both below zero; otherwise it could be chance.
@@ -52,7 +53,6 @@ About the data:
   question about what a patch did to a character, return this effect too, as drift_before.
 - In fct_character_daily, sum wins over sum games. Never average win_rate.
 - fct_players_daily starts on 2026-12-25 and is only reliable where is_reliable is true.
-- Dota 2 in-game results are not ready yet. Refuse questions about them.
 - Marvel Rivals, Where Winds Meet and Mortal Kombat 1 have Steam data only.
 """
 ANSWER_RULES = """Answer the question from the query result alone, in at most four plain sentences.

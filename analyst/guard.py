@@ -16,14 +16,18 @@ from sqlglot import exp
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "loaders"))
 from db import dsn
 
-# The Dota 2 results are left out until all their matches are downloaded.
 TABLES = {
     "dim_character",
     "dim_date",
     "dim_game",
+    "dim_hero",
     "fct_character_daily",
     "fct_players_daily",
     "fct_reviews_daily",
+    "mart_dota_patch_impact",
+    "mart_dota_patch_placebo",
+    "mart_dota_patch_verdict",
+    "mart_dota_patch_verdict_placebo",
     "mart_patch_impact",
     "mart_patch_placebo",
     "mart_patch_verdict",

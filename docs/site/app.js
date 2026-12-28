@@ -1,17 +1,18 @@
 // GameScope website. Draws everything from window.GAMESCOPE, which dashboard/export.py writes.
-// Early Dota 2 results come from window.GAMESCOPE_DOTA, which is loaded on this computer only.
+// The Dota 2 results are in window.GAMESCOPE_DOTA, in the same shape.
 "use strict";
 
 const patches = window.GAMESCOPE.patches; // newest first
 const ranked = patches.filter((p) => p.verdict).sort((a, b) => b.verdict.effect - a.verdict.effect);
 const main = document.getElementById("main");
 const tip = document.getElementById("tip");
+const DOTA_REPORT = "https://github.com/yush08/GameScope/blob/main/docs/dota_7.41f.md";
 const REPORT = "https://github.com/yush08/GameScope/blob/main/docs/tekken_ranking.md";
 const ARROW =
   '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 12 12 4M5 4h7v7" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const KIND = { buff: "Buffed", nerf: "Nerfed", mixed: "Mixed", none: "Not changed" };
 let showAll = false;
-let dota = []; // Dota 2 patches in the same shape, filled in at the bottom
+const dota = window.GAMESCOPE_DOTA.patches;
 const isDota = (patch) => dota.includes(patch);
 const findPatch = (tab, version) =>
   tab === "dota"
@@ -98,7 +99,7 @@ function overview() {
     <section class="intro">
       <h1>Which Tekken 8 patches actually worked?</h1>
       <p>A buffed character should win more, and a nerfed one less. <strong>${worked} of ${ranked.length} balance patches
-        did that, but only ${best.version} with strong evidence.</strong> See also <a href="#reviews">what players said after each patch</a>.</p>
+        did that, but only ${best.version} with strong evidence.</strong> See also <a href="#dota">a Dota 2 patch</a> and <a href="#reviews">what players said</a>.</p>
     </section>
     <div class="grid">
       <section class="card stat s4">
@@ -135,8 +136,12 @@ function overview() {
     </div>`;
 }
 
-// The real result beside the fake-date one, so an early number is never seen without its check.
-function dotaCards({ verdict: v, matches }) {
+// The real result beside the fake-date one, so it is never seen without its check.
+function dotaCards({ verdict: v, matches, characters }) {
+  const average = (kind) => {
+    const moved = characters.filter((c) => c.kind === kind).map((c) => c.effect);
+    return signed(moved.reduce((a, b) => a + b, 0) / moved.length, 2);
+  };
   const card = (title, about, value, low, high) => `<section class="card stat s4">
       <div><h2>${title}</h2><span class="small muted">${about}</span></div>
       <p class="big">${signed(value, 2)}<small>${signed(low, 2)} to ${signed(high, 2)}</small></p></section>`;
@@ -144,13 +149,16 @@ function dotaCards({ verdict: v, matches }) {
     ${card("Effect of the patch", "Points of win rate in the intended direction, with the 95% range", v.effect, v.low, v.high)}
     ${card("Same test at a fake date", "One week before the patch. It should be near zero", v.fake, v.fakeLow, v.fakeHigh)}
     <section class="card stat s4"><div><h2>Matches compared</h2><span class="small muted">All Pick, two weeks either side</span></div>
-      <p class="big">${Math.round(matches / 1000)}<small>thousand</small></p></section>`;
+      <p class="big">${Math.round(matches / 1000)}<small>thousand</small></p></section>
+    <section class="card s12"><div class="head" style="margin:0"><div><h2>The nerfs worked, the buffs did not show</h2>
+      <p>Nerfed heroes moved ${average("nerf")} points on average, and buffed heroes ${average("buff")}. The fake date leans the
+        same way a little, so part of the effect may be drift.</p></div><a class="button" style="margin:0" href="${DOTA_REPORT}">Read the full report</a></div></section>`;
 }
 
 function patchPage(tab, version, name) {
   const patch = findPatch(tab, version);
-  const early = isDota(patch);
-  const [one, many] = early ? ["hero", "heroes"] : ["character", "characters"];
+  const isHeroes = isDota(patch);
+  const [one, many] = isHeroes ? ["hero", "heroes"] : ["character", "characters"];
   const changed = patch.characters.filter((c) => c.kind !== "none");
   const strongest = [...changed].sort((a, b) => Math.abs(b.effect) - Math.abs(a.effect))[0];
   const chosen = patch.characters.find((c) => c.name === name) ?? strongest;
@@ -167,19 +175,18 @@ function patchPage(tab, version, name) {
 
   const outcome = { worked: "It worked", backfired: "It backfired" }[v?.result] ?? "It had no clear effect";
   main.innerHTML = `
-    ${early ? '<p class="note preview"><b>Preview on this computer only.</b> Matches are still being collected, so every number here can change.</p>' : ""}
-    ${early && dota.length === 1 ? "" : `<nav class="picker" aria-label="Patch">${(early ? dota : patches)
+    ${isHeroes && dota.length === 1 ? "" : `<nav class="picker" aria-label="Patch">${(isHeroes ? dota : patches)
       .map((p) => `<a href="${link(p.version, "", tab)}"${p === patch ? ' aria-current="page"' : ""}>${p.version}</a>`)
       .join("")}</nav>`}
     <section class="intro">
-      <h1>${early ? "Dota 2 patch" : "Patch"} ${patch.version}</h1>
+      <h1>${isHeroes ? "Dota 2 patch" : "Patch"} ${patch.version}</h1>
       <p>${day(patch.released)}. ${counts}. ${
         v
-          ? `<strong>${early ? `So far, ${outcome.toLowerCase()}` : outcome}${good && v.evidence ? `, with ${v.evidence.toLowerCase()} evidence` : ""}.</strong> ${v.moved} of ${v.targeted} buffed or nerfed ${many} moved the right way. The average move, counting all ${v.targeted}, was ${signed(v.effect, 2)} points.`
+          ? `<strong>${outcome}${good && v.evidence ? `, with ${v.evidence.toLowerCase()} evidence` : ""}.</strong> ${v.moved} of ${v.targeted} buffed or nerfed ${many} moved the right way. The average move, counting all ${v.targeted}, was ${signed(v.effect, 2)} points.`
           : "<strong>Not ranked,</strong> because its changes had no single direction."
       }</p>
     </section>
-    <div class="grid">${early ? dotaCards(patch) : ""}
+    <div class="grid">${isHeroes ? dotaCards(patch) : ""}
       <section class="card s7 chars">
         <div class="head"><div><h2>Change in win rate by ${one}</h2>
           <p>Two weeks after against two weeks before, in points, compared with unchanged ${many}. If a line
@@ -298,11 +305,20 @@ function plot(box, patch, c) {
 }
 
 // What the reviews of each game show, checked by hand against docs/site/data.js.
+// The lead is added to the page's opening sentence where the numbers alone would mislead.
+const REVIEW_LEADS = {
+  "Dota 2": "But that rise came with the Steam Awards, not the patch, so no patch clearly changed what players said.",
+};
 const REVIEW_NOTES = {
   "Tekken 8": [
     ["Both season launches went badly", "After 2.00 and 3.00, unhappy English reviews mentioned balance or the patch far more often than before."],
     ["1.08.01 may not be about balance", "Unhappy English reviews were about twice as likely to mention stages, DLC or prices as before."],
     ["3.00.02 was mostly a recovery", "It only just passed the limit, and followed the fall after 3.00."],
+  ],
+  "Dota 2": [
+    ["7.42\u2019s rise was the Steam Awards", "Positive reviews fell from about 67% to 62% after the patch. They jumped to around 80% only from November 23 to 30, the week of award nominations, then dropped back. The same jump came in November 2025 with no patch nearby."],
+    ["The dip in March 2026 began before 7.41", "Reviews had already turned worse the day before that patch came out, and recovered within days."],
+    ["Copied reviews are left out", "About 54,000 of 531,000 reviews used words posted 50 or more times that day, mostly \u201cThe Best Game\u201d. Nearly all were positive."],
   ],
 };
 
@@ -351,7 +367,7 @@ function reviewsPage(name) {
       <p><strong>${unusual.length || "None"} of ${rows.length} ${game} patches moved Steam reviews more than usual${
         falls.length ? `, and ${falls.length === unusual.length ? "all" : falls.length} of those were falls` : ""
       }.</strong> The ${falls.length ? "sharpest fall" : "largest change"} came after ${biggest.version}: positive reviews went
-        from ${percent(biggest.before)} to ${percent(biggest.after)}.</p>
+        from ${percent(biggest.before)} to ${percent(biggest.after)}. ${REVIEW_LEADS[game] ?? ""}</p>
     </section>
     <div class="grid">
       <section class="card s12"><div class="head"><div><h2>Positive reviews, week by week</h2>
@@ -435,7 +451,7 @@ function method() {
     </section>
     <div class="grid">
       <section class="card s4 method"><p class="step" style="color:inherit">1</p><h2>Compare before and after</h2>
-        <p>Sampled ranked matches from the two weeks on each side of every patch, within five skill bands per region.</p></section>
+        <p>Sampled ranked matches from the two weeks on each side of every patch, within five skill bands per region. Dota 2 uses medals instead.</p></section>
       <section class="card s4 method"><p class="step" style="color:inherit">2</p><h2>Subtract what everyone did</h2>
         <p>Characters the patch left alone show what would have happened anyway. Each change is measured against theirs.</p></section>
       <section class="card s4 wide method"><p class="step" style="color:inherit">3</p><h2>Try a fake patch date</h2>
@@ -452,27 +468,28 @@ function method() {
         <ul class="plain">
           <li><b>Strong: 1.04</b>Five times its fake-date value, with a narrow range.</li>
           <li><b>Fair: 1.09.01</b>Over twice its fake-date value, but only three characters changed.</li>
+          <li><b>Fair: Dota 2\u2019s 7.41f</b>Over twice its fake-date value too, but that value leans the same way.</li>
           <li><b>Weak: 2.00.02 and 2.03.01</b>Characters were already drifting the same way beforehand.</li>
         </ul><a class="button" href="${REPORT}">Read the full report</a></section>
     </div>`;
 }
 
 // Update by hand when something moves, along with the date.
-const ROADMAP_UPDATED = "2026-12-27";
+const ROADMAP_UPDATED = "2026-12-28";
 const ROADMAP = [
   ["In progress", [
-    ["Dota 2 patch 7.41f", "Collecting matches from OpenDota, about half done. It gets the same test as the Tekken 8 patches."],
     ["Hourly player counts", "Saving Steam player counts for five games. The forecast needs a few weeks of them."],
     ["AI analyst", "Turns a question in plain English into a safe, read-only database query. It is built, but its answers have not been scored yet."],
   ]],
   ["Planned", [
-    ["Dota 2 results on this site", "Every hero\u2019s change around 7.41f, next to the Tekken 8 patches."],
+    ["More Dota 2 patches", "One patch says little about Dota 2 in general, so others need the same test."],
     ["Player-count forecast", "Predict each game\u2019s daily players, and show how far off the predictions were."],
     ["AI analyst accuracy", "Score its answers on questions with known answers, then publish the result."],
   ]],
   ["Done", [
     ["Tekken 8 patch ranking", "Eight patches ranked, each checked against a fake patch date."],
-    ["Steam reviews", "680,000 reviews of four games, and how Tekken 8\u2019s moved after each patch."],
+    ["Dota 2 patch 7.41f", "The same test on 801,000 Dota 2 matches: the nerfs worked, the buffs did not show."],
+    ["Steam reviews", "1.2 million reviews of five games, and how those of Tekken 8 and Dota 2 moved after each patch."],
     ["Automatic checks", "Every code change rebuilds and tests the whole pipeline."],
     ["This website", "Every character\u2019s change and daily win rate, patch by patch."],
   ]],
@@ -482,8 +499,8 @@ function roadmap() {
   main.innerHTML = `
     <section class="intro">
       <h1>What\u2019s done and what\u2019s next</h1>
-      <p><strong>GameScope is a work in progress.</strong> The Tekken 8 results are finished. Dota 2 and a player-count
-        forecast come next. Updated ${day(ROADMAP_UPDATED)}.</p>
+      <p><strong>GameScope is a work in progress.</strong> The Tekken 8 and Dota 2 results are finished. A player-count
+        forecast comes next. Updated ${day(ROADMAP_UPDATED)}.</p>
     </section>
     <div class="grid">${ROADMAP.map(
       ([title, items], i) => `<section class="card s4${i === 2 ? " wide" : ""}">
@@ -516,7 +533,7 @@ let shown = null;
 function route() {
   const [tab, version, name] = location.hash.slice(1).split("/").map(decodeURIComponent);
   if (location.hash === "#main") return;
-  const page = { patch: () => patchPage(tab, version, name), ...(dota.length && { dota: () => patchPage(tab, version, name) }), reviews: () => reviewsPage(version), method, roadmap }[tab] ?? overview;
+  const page = { patch: () => patchPage(tab, version, name), dota: () => patchPage(tab, version, name), reviews: () => reviewsPage(version), method, roadmap }[tab] ?? overview;
   tip.hidden = true;
   page();
   const current = page === overview ? "overview" : tab;
@@ -540,16 +557,4 @@ addEventListener("resize", () => {
   plot(box, patch, patch.characters.find((c) => c.name === name));
 });
 
-// site/dota.js is not in the repository. When the Dota 2 results are final, commit it, add it to
-// index.html beside data.js, and keep only start().
-function start() {
-  dota = window.GAMESCOPE_DOTA?.patches ?? [];
-  document.querySelector('[data-tab="dota"]').hidden = !dota.length;
-  route();
-}
-if (["localhost", "127.0.0.1"].includes(location.hostname)) {
-  const script = document.createElement("script");
-  script.src = "site/dota.js";
-  script.onload = script.onerror = start;
-  document.head.append(script);
-} else start();
+route();

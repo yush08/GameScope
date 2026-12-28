@@ -91,16 +91,21 @@ models:
     description: >
       Steam reviews by the UTC day they were first posted, one row per game per day with at least
       one review. Includes review bombs. Votes are as they stood when downloaded. Dota 2 reviews
-      start in February 2025.
+      start in December 2024.
     columns:
       - name: reviews
         data_tests: [not_null]
+      - name: copied_reviews
+        description: >
+          Reviews whose text was posted 50 or more times that day. They count in reviews and
+          share_positive, but mart_patch_reviews leaves them out.
       - name: share_positive
         description: Share of the day's reviews that recommend the game, from 0 to 1.
         data_tests: [not_null]
   - name: mart_patch_reviews
     description: >
-      Share of positive Steam reviews in the two weeks before and after each patch. A change is
+      Share of positive Steam reviews in the two weeks before and after each patch, leaving out
+      copied text. A change is
       unusual when it is larger than 95% of the changes on dates with no patch within 14 days. It
       shows what players said at the time, not that the patch caused it.
     columns:
